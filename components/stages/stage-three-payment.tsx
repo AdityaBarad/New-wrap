@@ -5,6 +5,7 @@ import { motion } from "@/components/wrapped/motion"
 import { useWrap } from "@/context/wrap-context"
 import { useRazorpay } from "react-razorpay"
 import { trackEvent, updateProfile, incrementProfile } from "@/lib/mixpanel"
+import { trackMetaEvent } from "@/lib/meta-pixel"
 import { createClient } from "@/lib/supabase/client"
 
 declare global {
@@ -52,6 +53,7 @@ export function StageThreePayment() {
       "Selected Plan": planName,
     })
     trackEvent("Payment Initiated", { plan: planName, price })
+    trackMetaEvent("InitiateCheckout", { value: price, currency: "INR" })
 
     try {
       const res = await fetch("/api/razorpay/create-order", {
@@ -91,6 +93,7 @@ export function StageThreePayment() {
             incrementProfile("Total Spent", price)
             incrementProfile("Wraps Created", 1)
             trackEvent("Payment Completed", { plan: planName, price, wrap_slug: wrapSlug, draft_session_id: draftSessionId })
+            trackMetaEvent("Purchase", { value: order.amount / 100, currency: order.currency })
 
             if (typeof window !== "undefined") {
               window.goaffpro_order = {
