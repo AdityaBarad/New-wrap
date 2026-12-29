@@ -32,12 +32,10 @@ export function MetaPixelProvider({ children }: { children: React.ReactNode }) {
     setSettingsOpen(false)
   }
 
-  const bannerOpen = choice === 'unknown' || settingsOpen
-
   return (
     <>
       {children}
-      {choice !== null && !bannerOpen && (
+      {choice !== null && !settingsOpen && (
         <button
           type="button"
           onClick={() => setSettingsOpen(true)}
@@ -47,7 +45,7 @@ export function MetaPixelProvider({ children }: { children: React.ReactNode }) {
           Privacy choices
         </button>
       )}
-      {bannerOpen && (
+      {settingsOpen && (
         <aside
           aria-label="Optional Meta advertising tracking"
           className="fixed inset-x-3 bottom-3 z-[100] mx-auto max-w-2xl rounded-2xl border border-white/20 bg-[#101010] p-4 text-white shadow-2xl sm:inset-x-6 sm:bottom-6 sm:p-5"
@@ -72,15 +70,13 @@ export function MetaPixelProvider({ children }: { children: React.ReactNode }) {
             >
               No thanks
             </button>
-            {settingsOpen && (
-              <button
-                type="button"
-                onClick={() => setSettingsOpen(false)}
-                className="ml-auto px-2 py-2 text-xs text-white/60 underline underline-offset-2 hover:text-white"
-              >
-                Close
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(false)}
+              className="ml-auto px-2 py-2 text-xs text-white/60 underline underline-offset-2 hover:text-white"
+            >
+              Close
+            </button>
           </div>
         </aside>
       )}
