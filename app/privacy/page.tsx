@@ -39,6 +39,8 @@ const sections = [
     title: 'Cookies and analytics',
     paragraphs: [
       'Wrapsy and its providers may use cookies, local storage, or similar technologies to keep the service working, remember preferences, understand usage, and diagnose errors. You can control some of these technologies through your browser settings.',
+      'Optional Meta advertising measurement is off unless you allow it using the Privacy choices control on the site. After you allow it, Meta Pixel measures generic page views on selected pages, checkout starts, and verified purchases with the purchase amount and currency. We do not configure the Pixel to send your name, phone number, photos, or Wrap story content. Meta may also receive browser or cookie identifiers and process activity under its own privacy policy: https://www.facebook.com/privacy/policy/.',
+      'You can reject Meta measurement or withdraw your choice later using Privacy choices on any page. If you reject it, Wrapsy does not load the Meta Pixel or send these events.',
     ],
   },
   {
@@ -62,7 +64,7 @@ export default function PrivacyPage() {
       eyebrow="Wrapsy / Privacy"
       title="Your story is yours."
       intro="This policy explains what we collect, why we use it, and the choices you have when you turn your memories into a Wrap."
-      updated="September 19, 2026"
+      updated="October 24, 2026"
       sections={sections}
     />
   )
