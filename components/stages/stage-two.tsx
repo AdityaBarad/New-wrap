@@ -768,16 +768,6 @@ export function StageTwo() {
                     </ul>
                   </div>
 
-                  {purpose === "couple" && <div className="space-y-3 rounded-xl border border-foreground/15 p-4">
-                    <label className="block text-sm font-bold" htmlFor="story-theme">Visual mood</label>
-                    <select id="story-theme" className="w-full rounded-lg bg-ink p-3 text-cream" value={data.storyTheme || "romance"}
-                      onChange={e=>update({storyTheme:e.target.value as "romance" | "scrapbook" | "minimal"})}>
-                      <option value="romance">Cinematic romance</option><option value="scrapbook">Playful scrapbook</option><option value="minimal">Minimal editorial</option>
-                    </select>
-                    <label className="block text-sm font-bold" htmlFor="dedication">Gift dedication (optional)</label>
-                    <textarea id="dedication" className="w-full rounded-lg bg-ink p-3 text-cream" maxLength={280}
-                      value={data.dedication || ""} onChange={e=>update({dedication:e.target.value})} placeholder="A message just for them…" rows={3}/>
-                  </div>}
                   <div className="flex flex-col gap-2">
                     <textarea
                       value={data.storyParagraph}
