@@ -44,7 +44,7 @@ export async function runFulfillment(requestedSlug?: string) {
         imageUrl = (await upload.json()).url
       }
       const saved = await saveWrap(internalRequest({ wrapData:{slug}, aiContent:content,
-        personalityImageUrl:imageUrl, photoUrls:(w.photo_urls || []).filter(Boolean) }))
+        personalityImageUrl:imageUrl, photoUrls:w.photo_urls || [] }))
       if (!saved.ok) throw new Error("Saving wrap failed")
     }
     const plan = Array.isArray(w.plan) ? w.plan[0]?.name : w.plan?.name

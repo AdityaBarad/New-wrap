@@ -7,7 +7,7 @@ import { AnimatePresence } from "framer-motion"
 import { cn } from "@/lib/utils"
 import { Starburst } from "@/components/wrapped/shapes"
 import { Field } from "@/components/wrapped/field"
-import { MemoryPhotos } from "@/components/wrapped/memory-photos"
+import { SinglePhotoDropzone } from "@/components/wrapped/dropzone"
 import { SongSelector } from "@/components/wrapped/song-selector"
 import { PURPOSES, useWrap } from "@/context/wrap-context"
 import { AiLoading } from "@/components/stages/ai-loading"
@@ -509,7 +509,154 @@ export function StageTwo() {
                   <div className="h-1 flex-1 bg-foreground/10" />
                 </div>
 
-                <MemoryPhotos photos={(data.photos || []).filter(Boolean)} onChange={photos=>update({ photos })} />
+                <div className="flex flex-col gap-6">
+                  <div>
+                    <div className="mb-2">
+                      <span className="block font-display text-[11px] font-black uppercase tracking-widest text-foreground/75">
+                        Your Main Photos
+                      </span>
+                      <p className="mt-1 font-sans text-[10px] font-medium text-foreground/40 leading-relaxed">
+                        Note: Your images will be cropped and displayed exactly as you see them in the square preview boxes below.
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+                      <SinglePhotoDropzone
+                        label="01"
+                        slideLayout="intro"
+                        photo={data.photos?.[0]}
+                        accentColor={meta.color}
+                        onChange={(photo) => {
+                          const copy = [...(data.photos || [])]
+                          copy[0] = photo
+                          update({ photos: copy })
+                        }}
+                        onRemove={() => {
+                          const copy = [...(data.photos || [])]
+                          delete copy[0]
+                          update({ photos: copy })
+                        }}
+                      />
+                      <SinglePhotoDropzone
+                        label="02"
+                        slideLayout="song"
+                        photo={data.photos?.[1]}
+                        accentColor={meta.color}
+                        onChange={(photo) => {
+                          const copy = [...(data.photos || [])]
+                          copy[1] = photo
+                          update({ photos: copy })
+                        }}
+                        onRemove={() => {
+                          const copy = [...(data.photos || [])]
+                          delete copy[1]
+                          update({ photos: copy })
+                        }}
+                      />
+                      <SinglePhotoDropzone
+                        label="03"
+                        slideLayout="stats"
+                        photo={data.photos?.[2]}
+                        accentColor={meta.color}
+                        onChange={(photo) => {
+                          const copy = [...(data.photos || [])]
+                          copy[2] = photo
+                          update({ photos: copy })
+                        }}
+                        onRemove={() => {
+                          const copy = [...(data.photos || [])]
+                          delete copy[2]
+                          update({ photos: copy })
+                        }}
+                      />
+                      <SinglePhotoDropzone
+                        label="04"
+                        slideLayout="dashboard"
+                        photo={data.photos?.[4]}
+                        accentColor={meta.color}
+                        onChange={(photo) => {
+                          const copy = [...(data.photos || [])]
+                          copy[4] = photo
+                          update({ photos: copy })
+                        }}
+                        onRemove={() => {
+                          const copy = [...(data.photos || [])]
+                          delete copy[4]
+                          update({ photos: copy })
+                        }}
+                      />
+                      <SinglePhotoDropzone
+                        label="05"
+                        slideLayout="quirks"
+                        photo={data.photos?.[13]}
+                        accentColor={meta.color}
+                        onChange={(photo) => {
+                          const copy = [...(data.photos || [])]
+                          copy[13] = photo
+                          update({ photos: copy })
+                        }}
+                        onRemove={() => {
+                          const copy = [...(data.photos || [])]
+                          delete copy[13]
+                          update({ photos: copy })
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <span className="mb-2 block font-display text-[11px] font-black uppercase tracking-widest text-foreground/75">
+                      Top List Images (These photos will appear small)
+                    </span>
+                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-7">
+                      {[5, 6, 7, 8, 9].map((index) => (
+                        <SinglePhotoDropzone
+                          key={index}
+                          size="small"
+                          slideLayout="toplist"
+                          photo={data.photos?.[index]}
+                          accentColor={meta.color}
+                          onChange={(photo) => {
+                            const copy = [...(data.photos || [])]
+                            copy[index] = photo
+                            update({ photos: copy })
+                          }}
+                          onRemove={() => {
+                            const copy = [...(data.photos || [])]
+                            delete copy[index]
+                            update({ photos: copy })
+                          }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <span className="mb-2 block font-display text-[11px] font-black uppercase tracking-widest text-foreground/75">
+                      Globe Images (These photos will appear small)
+                    </span>
+                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-8 lg:grid-cols-10">
+                      {[10, 11, 12].map((index) => (
+                        <SinglePhotoDropzone
+                          key={index}
+                          size="small"
+                          slideLayout="globe"
+                          photo={data.photos?.[index]}
+                          accentColor={meta.color}
+                          onChange={(photo) => {
+                            const copy = [...(data.photos || [])]
+                            copy[index] = photo
+                            update({ photos: copy })
+                          }}
+                          onRemove={() => {
+                            const copy = [...(data.photos || [])]
+                            delete copy[index]
+                            update({ photos: copy })
+                          }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </div>
 
                 {step3Error && (
                   <p className="mt-2 text-center text-xs font-semibold text-red-500">{step3Error}</p>
