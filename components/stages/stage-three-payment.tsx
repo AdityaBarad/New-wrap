@@ -29,7 +29,7 @@ function MiniWrapsyLogo({ className }: { className?: string }) {
 }
 
 export function StageThreePayment() {
-  const { data, wrapSlug, error, draftSessionId, setStage } = useWrap()
+  const { data, wrapSlug, error, draftSessionId, setStage, clearDraft } = useWrap()
   const [loadingPlan, setLoadingPlan] = useState<string | null>(null)
   const [paymentError, setPaymentError] = useState<string | null>(null)
   const [plans, setPlans] = useState<any[] | null>(null)
@@ -94,6 +94,7 @@ export function StageThreePayment() {
             const verified = await verifyRes.json()
             if (verified.wrapSlug !== wrapSlug || verified.planName !== planName) throw new Error("Payment does not match this selection")
             verificationSuccess = true;
+            clearDraft()
             incrementProfile("Total Spent", price)
             incrementProfile("Wraps Created", 1)
             trackEvent("Payment Completed", { plan: planName, price, wrap_slug: wrapSlug, draft_session_id: draftSessionId })
@@ -188,19 +189,9 @@ export function StageThreePayment() {
           </div>
         )}
 
-        <section className="mx-auto mb-8 max-w-3xl rounded-2xl border border-white/15 bg-white/5 p-5 text-white">
-          <div className="flex items-start justify-between gap-4">
-            <div><p className="text-xs font-bold uppercase tracking-widest text-green">Your gift preview</p>
-              <h3 className="mt-2 text-xl font-bold">{data.wrapTitle || data.userNames}</h3>
-              <p className="mt-1 text-sm text-white/70">{data.userNames} · {(data.photos || []).filter(Boolean).length} photos</p>
-            </div>
-            <button type="button" disabled={!!loadingPlan} onClick={()=>setStage(2)} className="rounded-full border border-white/25 px-4 py-2 text-sm font-semibold">Edit details</button>
-          </div>
-          <div className="mt-4 flex gap-2 overflow-x-auto">
-            {(data.photos || []).filter(Boolean).slice(0,5).map((photo,i)=><img key={photo.url} src={photo.url} alt={"Gift photo " + (i+1)} className="size-16 shrink-0 rounded-lg object-cover"/>)}
-          </div>
-          {data.dedication && <p className="mt-4 text-sm text-white/80">“{data.dedication}”</p>}
-        </section>
+        <div className="mb-6 text-center">
+          <button type="button" disabled={!!loadingPlan} onClick={()=>setStage(2)} className="rounded-full border border-white/25 px-4 py-2 text-sm font-semibold text-white">Edit details</button>
+        </div>
 
         <div className="flex flex-col-reverse items-center justify-center gap-6 md:flex-row md:items-stretch">
 

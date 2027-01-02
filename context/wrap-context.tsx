@@ -1,12 +1,16 @@
 "use client"
 
 import { authenticatedFetch } from "@/lib/authenticated-fetch"
+import { auth } from "@/lib/firebase"
+import { clearSessionDraft, loadSessionDraft, saveSessionDraft } from "@/lib/session-draft"
 
 import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react"
@@ -112,6 +116,12 @@ type WrapContextValue = {
   wrapSlug: string | null
   wrapUrl: string | null
   draftSessionId: string
+  draftStep: number
+  setDraftStep: (step: number | ((previous: number) => number)) => void
+  clearDraft: () => void
+  restoredDraft: boolean
+  draftReady: boolean
+  startNewDraft: () => void
   update: (patch: Partial<WrapData>) => void
   setStage: (s: Stage) => void
   submitStage1: (verifiedPhone?: string) => Promise<boolean>
@@ -176,6 +186,7 @@ export function WrapProvider({
   initialWrapSlug,
   initialWrapUrl,
   initialPurpose,
+  persistDraft = false,
 }: {
   children: ReactNode
   initialWrapData?: WrapData
@@ -184,6 +195,7 @@ export function WrapProvider({
   initialWrapSlug?: string | null
   initialWrapUrl?: string | null
   initialPurpose?: Purpose
+  persistDraft?: boolean
 }) {
   const [stage, setStage] = useState<Stage>(initialWrapData && initialAiContent ? 3 : 1)
   const [data, setData] = useState<WrapData>(initialWrapData || { ...initialData, purpose: initialPurpose || null })
@@ -195,12 +207,58 @@ export function WrapProvider({
   const [wrapSlug, setWrapSlug] = useState<string | null>(initialWrapSlug || null)
   const [wrapUrl, setWrapUrl] = useState<string | null>(initialWrapUrl || null)
   const [draftSessionId] = useState<string>(() => crypto.randomUUID())
+  const [draftStep, setDraftStep] = useState(1)
+  const [draftReady, setDraftReady] = useState(!persistDraft)
+  const [restoredDraft, setRestoredDraft] = useState(false)
+  const draftStopped = useRef(false)
+
+  const restoreDraft = useCallback(async (uid: string) => {
+    if (!persistDraft) return false
+    const draft = await loadSessionDraft(uid)
+    if (!draft || auth.currentUser?.uid !== uid ||
+      (initialPurpose && draft.data.purpose && initialPurpose !== draft.data.purpose)) return false
+    setData({ ...initialData, ...draft.data, phone: auth.currentUser.phoneNumber || draft.data.phone })
+    setDraftStep(Math.max(1, Math.min(5, Number(draft.step) || 1)))
+    setWrapSlug(draft.data.slug || null)
+    setStage(draft.stage === 3 && draft.data.slug ? 3 : 2)
+    setRestoredDraft(true)
+    if (draft.photoRestoreFailed) setError("Some private photos could not be refreshed. Reload to retry or replace them.")
+    return true
+  }, [persistDraft, initialPurpose])
+
+  useEffect(() => {
+    if (!persistDraft) return
+    let cancelled = false
+    void auth.authStateReady().then(async () => {
+      if (cancelled) return
+      const uid = auth.currentUser?.uid
+      if (uid) await restoreDraft(uid)
+      if (!cancelled) setDraftReady(true)
+    }).catch(() => { if (!cancelled) setDraftReady(true) })
+    return () => { cancelled = true }
+  }, [persistDraft, restoreDraft])
+
+  useEffect(() => {
+    const uid = auth.currentUser?.uid
+    if (persistDraft && draftReady && !draftStopped.current && uid && (stage === 2 || stage === 3))
+      saveSessionDraft(uid, data, stage, draftStep)
+  }, [persistDraft, draftReady, data, stage, draftStep])
+
+  const clearDraft = useCallback(() => {
+    draftStopped.current = true
+    const uid = auth.currentUser?.uid
+    if (uid) clearSessionDraft(uid)
+  }, [])
 
   const update = useCallback((patch: Partial<WrapData>) => {
     setData((d) => ({ ...d, ...patch }))
   }, [])
 
   const reset = useCallback(() => {
+    clearDraft()
+    draftStopped.current = false
+    setDraftStep(1)
+    setRestoredDraft(false)
     setData(initialData)
     setStage(1)
     setError(null)
@@ -209,7 +267,14 @@ export function WrapProvider({
     setAiLoading(false)
     setWrapSlug(null)
     setWrapUrl(null)
-  }, [])
+  }, [clearDraft])
+
+  const startNewDraft = useCallback(() => {
+    const user = auth.currentUser
+    const name = data.name
+    reset()
+    if (user) { update({ name, phone: user.phoneNumber || "" }); setStage(2) }
+  }, [data.name, reset, update])
 
   /** Call the Gemini API route to generate personalized wrap content */
   const generateAiContent = useCallback(async (wrapData: WrapData): Promise<AiWrapContent> => {
@@ -267,6 +332,11 @@ export function WrapProvider({
       if (verifiedPhone) {
         update({ phone: verifiedPhone })
       }
+      const uid = auth.currentUser?.uid
+      if (uid && await restoreDraft(uid)) {
+        setLoading(false)
+        return true
+      }
       setStage(2)
       setLoading(false)
       return true
@@ -276,13 +346,14 @@ export function WrapProvider({
       setLoading(false)
       return false
     }
-  }, [data, update])
+  }, [data, update, restoreDraft])
 
   const submitStage2 = useCallback(async (): Promise<boolean> => {
     setError(null)
     
     if (data.hasPassword && (!data.password || data.password.trim().length === 0)) {
       setError("Please enter a password for your wrap.")
+      setDraftStep(1)
       return false
     }
 
@@ -445,8 +516,8 @@ export function WrapProvider({
   }, [data, generateAiContent])
 
   const value = useMemo<WrapContextValue>(
-    () => ({ stage, data, loading, error, aiContent, generatedImageUrl, aiLoading, wrapSlug, wrapUrl, draftSessionId, update, setStage, submitStage1, submitStage2, generateWrap, reset }),
-    [stage, data, loading, error, aiContent, generatedImageUrl, aiLoading, wrapSlug, wrapUrl, draftSessionId, update, submitStage1, submitStage2, generateWrap, reset],
+    () => ({ stage, data, loading, error, aiContent, generatedImageUrl, aiLoading, wrapSlug, wrapUrl, draftSessionId, draftStep, setDraftStep, clearDraft, restoredDraft, draftReady, startNewDraft, update, setStage, submitStage1, submitStage2, generateWrap, reset }),
+    [stage, data, loading, error, aiContent, generatedImageUrl, aiLoading, wrapSlug, wrapUrl, draftSessionId, draftStep, clearDraft, restoredDraft, draftReady, startNewDraft, update, submitStage1, submitStage2, generateWrap, reset],
   )
 
   return <WrapContext.Provider value={value}>{children}</WrapContext.Provider>
