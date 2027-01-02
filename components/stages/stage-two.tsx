@@ -103,10 +103,9 @@ const NAME_SUGGESTIONS: Record<string, string> = {
 }
 
 export function StageTwo() {
-  const { data, update, submitStage2, loading, aiLoading, error, draftSessionId } = useWrap()
+  const { data, update, submitStage2, loading, aiLoading, error, draftSessionId, draftStep: subStep, setDraftStep: setSubStep, restoredDraft, startNewDraft } = useWrap()
   const purpose = data.purpose ?? "life"
   const meta = PURPOSES.find((p) => p.id === purpose)!
-  const [subStep, setSubStep] = useState(1)
   const [confirmPassword, setConfirmPassword] = useState("")
   const [step1Error, setStep1Error] = useState<string | null>(null)
   const [step3Error, setStep3Error] = useState<string | null>(null)
@@ -201,6 +200,10 @@ export function StageTwo() {
 
   return (
     <div className="relative min-h-screen w-full overflow-x-hidden bg-ink px-4 py-12 md:px-8">
+      {restoredDraft && <div className="relative z-10 mx-auto mb-4 flex max-w-3xl items-center justify-between gap-3 rounded-xl border border-foreground/20 p-3 text-sm text-foreground">
+        <span>Your previous draft was restored.</span>
+        <button type="button" className="font-semibold underline" onClick={startNewDraft}>Start a new Wrap</button>
+      </div>}
       <Starburst
         className="pointer-events-none absolute -right-28 top-10 size-80 opacity-20"
         color={meta.color}

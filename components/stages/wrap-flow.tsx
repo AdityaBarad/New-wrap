@@ -9,7 +9,9 @@ import { StageFourBasicSuccess } from "@/components/stages/stage-four-basic-succ
 import { AiLoading } from "@/components/stages/ai-loading"
 
 function Screens() {
-  const { stage, data, aiLoading } = useWrap()
+  const { stage, data, aiLoading, draftReady } = useWrap()
+
+  if (!draftReady) return <main className="min-h-screen bg-ink p-8 text-foreground" aria-live="polite">Loading your draft…</main>
 
   // Stage 4: Generation Loading & Basic Success
   if (stage === 4) {
@@ -55,7 +57,7 @@ function Screens() {
 
 export function WrapFlow({ initialPurpose }: { initialPurpose?: Purpose }) {
   return (
-    <WrapProvider initialPurpose={initialPurpose}>
+    <WrapProvider initialPurpose={initialPurpose} persistDraft>
       <Screens />
     </WrapProvider>
   )

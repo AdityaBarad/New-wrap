@@ -23,16 +23,31 @@ export async function POST(req: NextRequest) {
     if (!wrapData) {
       return NextResponse.json({ error: "wrapData is required" }, { status: 400 })
     }
+    if (wrapData.hasPassword && (typeof wrapData.password !== "string" || !wrapData.password.trim() || wrapData.password.length > 256)) {
+      return NextResponse.json({ error: "A valid Wrap password is required" }, { status: 400 })
+    }
 
     wrapData.phone = identity.phone
     const supabase = serverDb()
 
-    // 1. Generate a unique slug
-    let slug = generateSlug(wrapData.userNames || "wrap")
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const { data: existing } = await supabase.from("wraps").select("slug").eq("slug", slug).maybeSingle()
-      if (!existing) break
+    // Reuse an owned, unpaid draft when editing a restored Wrap.
+    let slug: string
+    const editing = typeof wrapData.slug === "string" && /^[a-z0-9-]{1,80}$/.test(wrapData.slug)
+    if (editing) {
+      const { data: existing, error } = await supabase.from("wraps").select("slug")
+        .eq("slug", wrapData.slug).eq("phone", identity.phone).eq("status", "draft").maybeSingle()
+      if (error || !existing) return NextResponse.json({ error: "Draft unavailable" }, { status: 404 })
+      const { data: payment, error: paymentError } = await supabase.from("payments").select("wrap_slug")
+        .eq("wrap_slug", wrapData.slug).eq("status", "successful").limit(1).maybeSingle()
+      if (paymentError || payment) return NextResponse.json({ error: "Draft cannot be edited" }, { status: 409 })
+      slug = existing.slug
+    } else {
       slug = generateSlug(wrapData.userNames || "wrap")
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const { data: existing } = await supabase.from("wraps").select("slug").eq("slug", slug).maybeSingle()
+        if (!existing) break
+        slug = generateSlug(wrapData.userNames || "wrap")
+      }
     }
 
     // 2. Ensure user exists in users table (upsert)
@@ -59,7 +74,7 @@ export async function POST(req: NextRequest) {
     }
 
     // 3. Insert wrap row into database as draft
-    const { error: dbError } = await supabase.from("wraps").insert({
+    const values = {
       phone: wrapData.phone,
       slug,
       name: wrapData.name,
@@ -88,7 +103,10 @@ export async function POST(req: NextRequest) {
       card_color: getCardColor(slug),
       has_password: wrapData.hasPassword || false,
       password: wrapData.hasPassword && typeof wrapData.password === "string" && wrapData.password.length > 0 && wrapData.password.length <= 256 ? hashPassword(wrapData.password) : null
-    })
+    }
+    const { error: dbError } = editing
+      ? await supabase.from("wraps").update(values).eq("slug", slug).eq("phone", identity.phone).eq("status", "draft")
+      : await supabase.from("wraps").insert(values)
 
     if (dbError) {
       console.error("[save-draft] DB insert error:", dbError)

@@ -14,7 +14,7 @@ import { PhoneVerifier } from "@/components/auth/phone-verifier"
 import { trackEvent, identifyUser } from "@/lib/mixpanel"
 
 export function StageOne() {
-  const { data, update, submitStage1, loading, error, draftSessionId } = useWrap()
+  const { data, update, submitStage1, loading, error, draftSessionId, reset } = useWrap()
   const [verifierStep, setVerifierStep] = useState<"PHONE" | "CODE">("PHONE")
   const [hasSession, setHasSession] = useState(false)
 
@@ -33,6 +33,7 @@ export function StageOne() {
   }
 
   const clearSession = () => {
+    reset()
     void signOut(auth)
     localStorage.removeItem("verified_phone")
     localStorage.removeItem("wrap_name")
