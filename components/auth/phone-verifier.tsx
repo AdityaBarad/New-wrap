@@ -2,8 +2,6 @@
 
 import { useState, useEffect, useRef } from "react"
 import { auth } from "@/lib/firebase"
-import type { RecaptchaVerifier as RecaptchaType } from "firebase/auth"
-declare global { interface Window { recaptchaVerifier?: RecaptchaType } }
 import { RecaptchaVerifier, signInWithPhoneNumber, type ConfirmationResult } from "firebase/auth"
 import * as Sentry from "@sentry/nextjs"
 import { motion, AnimatePresence } from "framer-motion"
@@ -57,25 +55,21 @@ export function PhoneVerifier({
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null)
   const recaptchaContainerRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
-    // Setup invisible reCAPTCHA on mount
-    if (!window.recaptchaVerifier && recaptchaContainerRef.current) {
-      window.recaptchaVerifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
-        size: "invisible",
-        callback: () => {
-          // reCAPTCHA solved
-        },
-      })
-    }
+  const verifierRef = useRef<RecaptchaVerifier | null>(null)
+  const sendingRef = useRef(false)
 
+  useEffect(() => {
     return () => {
-      // Cleanup
-      if (window.recaptchaVerifier) {
-        window.recaptchaVerifier.clear()
-        window.recaptchaVerifier = undefined
-      }
+      verifierRef.current?.clear()
+      verifierRef.current = null
     }
   }, [])
+
+  const clearVerifier = () => {
+    verifierRef.current?.clear()
+    verifierRef.current = null
+    recaptchaContainerRef.current?.replaceChildren()
+  }
 
   useEffect(() => {
     onStepChange?.(step === "OTP" ? "CODE" : "PHONE")
@@ -85,7 +79,7 @@ export function PhoneVerifier({
 
   const handleSendCode = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!phoneNumber.trim()) return
+    if (!phoneNumber.trim() || sendingRef.current || disabled) return
 
     const digitsOnly = fullPhone.replace(/\D/g, "")
     const formattedPhone = `+${digitsOnly}`
@@ -95,40 +89,32 @@ export function PhoneVerifier({
       return
     }
 
-    // --- SESSION CHECK ---
-    const cachedPhone = typeof window !== 'undefined' ? localStorage.getItem("verified_phone") : null
-    await auth.authStateReady()
-    if (cachedPhone === formattedPhone && auth.currentUser?.phoneNumber === formattedPhone) {
-      setLoading(true)
-      onSuccess(formattedPhone)
-      return
-    }
-    // ---------------------
-
+    sendingRef.current = true
     setLoading(true)
     setError(null)
 
     try {
-      if (!window.recaptchaVerifier) throw new Error("reCAPTCHA not initialized")
-      const appVerifier = window.recaptchaVerifier
-      
+      const cachedPhone = localStorage.getItem("verified_phone")
+      await auth.authStateReady()
+      if (cachedPhone === formattedPhone && auth.currentUser?.phoneNumber === formattedPhone) {
+        onSuccess(formattedPhone)
+        return
+      }
 
-      
-      const result = await signInWithPhoneNumber(auth, formattedPhone, appVerifier)
+      const container = recaptchaContainerRef.current
+      if (!container) throw new Error("Verification is unavailable. Please try again.")
+      clearVerifier()
+      verifierRef.current = new RecaptchaVerifier(auth, container, { size: "invisible" })
+      const result = await signInWithPhoneNumber(auth, formattedPhone, verifierRef.current)
       setConfirmationResult(result)
       setStep("OTP")
     } catch (err: any) {
       console.error("SMS Error:", err)
       Sentry.captureException(err)
       setError(err.message || "Failed to send SMS. Ensure number includes country code.")
-      // Reset reCAPTCHA if it failed
-      if (window.recaptchaVerifier) {
-        window.recaptchaVerifier.render().then((widgetId) => {
-          window.recaptchaVerifier?.clear()
-          window.recaptchaVerifier = undefined
-        })
-      }
     } finally {
+      clearVerifier()
+      sendingRef.current = false
       setLoading(false)
     }
   }
