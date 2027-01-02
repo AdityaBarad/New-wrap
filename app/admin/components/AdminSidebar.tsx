@@ -3,7 +3,7 @@
 import { useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Users, LayoutDashboard, FileText, LogOut, Menu, X } from "lucide-react"
+import { UserRound, Users, LayoutDashboard, FileText, LogOut, Menu, X } from "lucide-react"
 
 export function AdminSidebar() {
   const [isOpen, setIsOpen] = useState(false)
@@ -62,6 +62,11 @@ export function AdminSidebar() {
           >
             <Users className={`h-5 w-5 ${isActive("/admin/users") ? "text-gray-900" : "text-gray-400"}`} />
             Users & CRM
+          </Link>
+          <Link href="/admin/contacts" onClick={() => setIsOpen(false)}
+            className={`flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md transition-colors ${isActive("/admin/contacts") ? "bg-gray-100 text-gray-900" : "text-gray-700 hover:bg-gray-50"}`}>
+            <UserRound className="h-5 w-5 text-gray-400" />
+            Signup contacts
           </Link>
           <Link 
             href="/admin/wraps" 
