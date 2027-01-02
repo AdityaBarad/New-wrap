@@ -9,6 +9,7 @@ import { ArrowRight, Phone, ShieldCheck, Loader2 } from "lucide-react"
 
 type PhoneVerifierProps = {
   onSuccess: (phone: string) => void
+  captureLeadName?: string
   initialPhone?: string
   buttonText?: string
   disabled?: boolean
@@ -40,6 +41,7 @@ const COUNTRY_CODES = [
 
 export function PhoneVerifier({ 
   onSuccess, 
+  captureLeadName,
   initialPhone = "", 
   buttonText = "Send Code",
   disabled = false,
@@ -51,7 +53,7 @@ export function PhoneVerifier({
   const [otp, setOtp] = useState("")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [step, setStep] = useState<"PHONE" | "OTP">("PHONE")
+  const [step, setStep] = useState<"PHONE" | "VERIFY" | "OTP">("PHONE")
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null)
   const recaptchaContainerRef = useRef<HTMLDivElement>(null)
 
@@ -72,7 +74,7 @@ export function PhoneVerifier({
   }
 
   useEffect(() => {
-    onStepChange?.(step === "OTP" ? "CODE" : "PHONE")
+    onStepChange?.(step !== "PHONE" ? "CODE" : "PHONE")
   }, [step, onStepChange])
 
   const fullPhone = `${countryCode}${phoneNumber.replace(/\D/g, "")}`
@@ -104,16 +106,49 @@ export function PhoneVerifier({
       const container = recaptchaContainerRef.current
       if (!container) throw new Error("Verification is unavailable. Please try again.")
       clearVerifier()
-      verifierRef.current = new RecaptchaVerifier(auth, container, { size: "invisible" })
+      // Each attempt gets a new element. Firebase may retain render state on old nodes.
+      const widget = document.createElement("div")
+      container.appendChild(widget)
+      verifierRef.current = new RecaptchaVerifier(auth, widget, { size: "invisible" })
       const result = await signInWithPhoneNumber(auth, formattedPhone, verifierRef.current)
       setConfirmationResult(result)
       setStep("OTP")
     } catch (err: any) {
       console.error("SMS Error:", err)
       Sentry.captureException(err)
-      setError(err.message || "Failed to send SMS. Ensure number includes country code.")
+      setError(err?.code === "auth/too-many-requests"
+        ? "Too many verification attempts. Please wait before trying again."
+        : "Could not send the code. Please try again.")
     } finally {
       clearVerifier()
+      sendingRef.current = false
+      setLoading(false)
+    }
+  }
+
+  const handleContactSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!captureLeadName || disabled || sendingRef.current) return
+    if (!/^\+[1-9]\d{7,14}$/.test(fullPhone)) {
+      setError("Enter a valid phone number with country code.")
+      return
+    }
+    sendingRef.current = true
+    setLoading(true)
+    setError(null)
+    try {
+      const response = await fetch("/api/contact-lead", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: captureLeadName, phone: fullPhone }),
+      })
+      if (!response.ok) throw new Error(response.status === 429
+        ? "Too many attempts. Please try again later."
+        : "Could not save your details. Please try again.")
+      setStep("VERIFY")
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save your details. Please try again.")
+    } finally {
       sendingRef.current = false
       setLoading(false)
     }
@@ -145,7 +180,7 @@ export function PhoneVerifier({
 
   return (
     <div className="w-full max-w-sm mx-auto">
-      <div ref={recaptchaContainerRef} id="recaptcha-container"></div>
+      <div ref={recaptchaContainerRef}></div>
       
       <AnimatePresence mode="wait">
         {step === "PHONE" ? (
@@ -154,7 +189,7 @@ export function PhoneVerifier({
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 20 }}
-            onSubmit={handleSendCode}
+            onSubmit={captureLeadName !== undefined ? handleContactSubmit : handleSendCode}
             className="flex flex-col gap-4"
           >
             <div className="relative flex w-full rounded-md border-2 border-foreground/20 bg-ink transition-colors focus-within:border-green">
@@ -195,6 +230,19 @@ export function PhoneVerifier({
               {loading ? <Loader2 className="size-5 animate-spin" /> : buttonText}
               {!loading && <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />}
             </button>
+          </motion.form>
+        ) : step === "VERIFY" ? (
+          <motion.form key="verify-step" onSubmit={handleSendCode} className="flex flex-col gap-4">
+            <p className="font-sans text-sm text-foreground/70">
+              Verify <strong>{fullPhone}</strong> to continue. Send an SMS code to confirm this number.
+            </p>
+            {error && <p className="text-center font-sans text-xs font-bold text-orange">{error}</p>}
+            <button type="submit" disabled={loading}
+              className="rounded-full bg-cream px-6 py-4 font-display text-sm font-black uppercase tracking-widest text-ink disabled:opacity-50">
+              {loading ? <Loader2 className="mx-auto size-5 animate-spin" /> : "Send verification code"}
+            </button>
+            <button type="button" disabled={loading} onClick={() => { setError(null); setStep("PHONE") }}
+              className="text-xs font-bold text-green">Change number</button>
           </motion.form>
         ) : (
           <motion.form

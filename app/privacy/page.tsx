@@ -11,6 +11,7 @@ const sections = [
     title: 'Information we collect',
     paragraphs: [
       'When you create a Wrap, you may provide your name, phone number, story details, dates, locations, photos, and other memories. We also collect the information needed to save, display, and share your Wrap.',
+      'When you continue from the start form, we save your name and phone number before SMS verification, including when verification is not completed. We use these details to support the signup process and diagnose verification issues. An unverified number does not establish ownership.',
       'When you use paid features, our payment provider processes payment details. Wrapsy does not receive or store your full card number or card security code.',
     ],
   },

@@ -140,6 +140,7 @@ export function StageOne() {
                   </div>
                 ) : (
                   <PhoneVerifier 
+                    captureLeadName={data.name}
                     initialPhone={data.phone}
                     buttonText="Start My Mix"
                     disabled={!data.name.trim()}
@@ -162,7 +163,7 @@ export function StageOne() {
               </div>
 
               <p className="text-center font-sans text-[11px] font-medium text-foreground/40 mt-4">
-                By continuing you agree to have the best rollout of the era.
+                We save your name and number when you continue, even if verification is not completed. See our <a href="/privacy" className="underline">Privacy Policy</a>.
               </p>
             </div>
           </div>
