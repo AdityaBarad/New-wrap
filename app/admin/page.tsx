@@ -1,9 +1,9 @@
-import { createClient } from "@/lib/supabase/server"
+import { serverDb } from "@/lib/server-db"
 import { Users, FileText, ArrowRight, DollarSign } from "lucide-react"
 import Link from "next/link"
 
 export default async function AdminDashboard() {
-  const supabase = await createClient()
+  const supabase = serverDb()
 
   // Fetch basic stats
   const [

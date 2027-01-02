@@ -28,7 +28,7 @@ export function StageThree({
   const [isInstantTransition, setIsInstantTransition] = useState(false)
   const [isReverseExiting, setIsReverseExiting] = useState(false)
   
-  const backRef = useRef<() => void>()
+  const backRef = useRef<(() => void) | undefined>(undefined)
   const pages = useMemo(() => (aiContent ? buildPages(
     data, 
     aiContent, 

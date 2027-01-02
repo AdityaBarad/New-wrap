@@ -1,7 +1,7 @@
 "use client"
 
 import { AnimatePresence, motion } from "framer-motion"
-import { WrapProvider, useWrap, PURPOSES } from "@/context/wrap-context"
+import { WrapProvider, useWrap, PURPOSES, type Purpose } from "@/context/wrap-context"
 import { StageOne } from "@/components/stages/stage-one"
 import { StageTwo } from "@/components/stages/stage-two"
 import { StageThreePayment } from "@/components/stages/stage-three-payment"
@@ -53,9 +53,9 @@ function Screens() {
   )
 }
 
-export function WrapFlow() {
+export function WrapFlow({ initialPurpose }: { initialPurpose?: Purpose }) {
   return (
-    <WrapProvider>
+    <WrapProvider initialPurpose={initialPurpose}>
       <Screens />
     </WrapProvider>
   )

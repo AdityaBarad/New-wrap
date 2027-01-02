@@ -1,9 +1,9 @@
-import { createClient } from "@/lib/supabase/server"
+import { serverDb } from "@/lib/server-db"
 import Link from "next/link"
 import { Search, ChevronDown } from "lucide-react"
 
 export default async function UsersPage() {
-  const supabase = await createClient()
+  const supabase = serverDb()
 
   // Fetch users and their wraps to determine status
   const { data: users, error } = await supabase

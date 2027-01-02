@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server"
+import { serverDb } from "@/lib/server-db"
 import Link from "next/link"
 import { ArrowLeft, ExternalLink } from "lucide-react"
 import { UserCrmForm } from "./UserCrmForm"
@@ -8,7 +8,7 @@ export default async function UserDetailPage(props: {
 }) {
   const params = await props.params
   const phone = decodeURIComponent(params.phone)
-  const supabase = await createClient()
+  const supabase = serverDb()
 
   // Fetch user data along with wraps
   const { data: user, error } = await supabase

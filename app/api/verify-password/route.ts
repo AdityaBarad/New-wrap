@@ -1,55 +1,29 @@
-import { NextRequest, NextResponse } from "next/server"
-import { createClient } from "@supabase/supabase-js"
+import { withinLimit } from "@/lib/rate-limit"
+import { NextResponse } from "next/server"
+import { serverDb } from "@/lib/server-db"
+import { accessToken, cookieName, hashPassword, passwordMatches } from "@/lib/wrap-access"
 
-function getSupabase() {
-  return createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-  )
-}
-
-export async function POST(req: NextRequest) {
+export async function POST(req: Request) {
   try {
-    const body = await req.json()
-    const { slug, password } = body
-
-    if (!slug || password === undefined) {
-      return NextResponse.json(
-        { error: "Slug and password are required" },
-        { status: 400 }
-      )
+    const { slug, password } = await req.json()
+    if (typeof slug !== "string" || !/^[a-z0-9-]{1,80}$/.test(slug) || typeof password !== "string")
+      return NextResponse.json({ error: "Invalid request" }, { status: 400 })
+    if (!await withinLimit('password:' + slug + ':' + (req.headers.get('x-forwarded-for') || 'unknown').split(',')[0], 900, 20)) return NextResponse.json({ error: "Too many requests. Try again later." }, { status: 429 })
+    const db = serverDb()
+    const { data: wrap } = await db.from("wraps").select("password,has_password,is_active").eq("slug",slug).maybeSingle()
+    if (!wrap || !wrap.is_active || !wrap.has_password || !passwordMatches(password,wrap.password))
+      return NextResponse.json({ error: "Incorrect password or unavailable wrap" }, { status: 401 })
+    let hash = wrap.password as string
+    if (!hash.startsWith("scrypt:")) {
+      hash = hashPassword(password)
+      const { error } = await db.from("wraps").update({ password: hash }).eq("slug",slug)
+      if (error) throw error
     }
-
-    const supabase = getSupabase()
-
-    // Fetch the stored password for the given slug
-    const { data: wrap, error: dbError } = await supabase
-      .from("wraps")
-      .select("password")
-      .eq("slug", slug)
-      .single()
-
-    if (dbError || !wrap) {
-      return NextResponse.json(
-        { error: "Wrap not found" },
-        { status: 404 }
-      )
-    }
-
-    // Compare the provided password with the stored password
-    if (wrap.password === password) {
-      return NextResponse.json({ success: true })
-    } else {
-      return NextResponse.json(
-        { error: "Incorrect password" },
-        { status: 401 }
-      )
-    }
-  } catch (err) {
-    console.error("[verify-password] Unexpected error:", err)
-    return NextResponse.json(
-      { error: "Failed to verify password" },
-      { status: 500 }
-    )
-  }
+    const expires = Date.now() + 3600000
+    const response = NextResponse.json({ success: true })
+    response.cookies.set(cookieName(slug),expires + "." + accessToken(slug,hash,expires), {
+      httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/wrap/" + slug, maxAge: 3600
+    })
+    return response
+  } catch { return NextResponse.json({ error: "Verification failed" }, { status: 500 }) }
 }

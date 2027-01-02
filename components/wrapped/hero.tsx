@@ -60,9 +60,7 @@ export function Hero() {
             transition={{ delay: 0.34, type: 'spring', stiffness: 260, damping: 22 }}
             className="mt-4 max-w-md text-pretty text-base font-medium leading-relaxed text-foreground/70 md:text-lg"
           >
-            Your memories deserve a rollout. We blend your photos, milestones, and
-            unhinged personal stats into a cinematic highlight reel built to be
-            screenshotted, flexed, and posted at 2AM.
+            Turn your photos and memories into a personalized, cinematic story. Make a digital gift for someone you love, or create a Wrap of your own.
           </motion.p>
 
           <motion.div
@@ -73,10 +71,10 @@ export function Hero() {
             className="mt-6 flex flex-row items-center gap-2 sm:gap-3"
           >
             <a
-              href="/create"
+              href="/gifts/couple"
               className="group flex items-center gap-1.5 sm:gap-2 rounded-full bg-green px-5 py-3 sm:px-7 sm:py-4 font-display text-[13px] sm:text-base font-black uppercase tracking-wide text-ink transition-transform hover:-rotate-2 hover:scale-105 whitespace-nowrap"
             >
-              Get Wrapped
+              Explore Gifts
               <ArrowUpRight className="size-4 sm:size-5 transition-transform group-hover:rotate-45" />
             </a>
             <a

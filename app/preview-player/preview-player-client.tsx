@@ -13,6 +13,8 @@ const sample: WrapData = {
   purpose: "life",
   userNames: "Zeynep",
   chatExportName: "",
+  wrapTitle: "Zeyne’s Story",
+  whereDidYouMeet: "", locationVisited: "", tripStartDate: "", numberOfPeople: "", song: null,
   anniversaryDate: "",
   destinationCity: "Tokyo",
   travelHours: "220",
@@ -36,55 +38,16 @@ const mockAi: AiWrapContent = {
     title: "Share your unhinged era",
     hashtag: "#YourStoryWrapped"
   },
-  dataHighlight: { 
-    kicker: "Time on the clock", 
-    label: "Day streak", 
-    note: "And a documented top 3% level of chaos this year alone." 
-  },
-  topTrack: { 
-    kicker: "Your top track", 
-    title: "Anti-Hero", 
-    artistLine: "the soundtrack of your villain arc" 
-  },
-  globalArtistsTitle: "Your Main Character Influences",
-  globalArtists: ["You", "Your best friend", "Your therapist", "Your bed", "Your morning coffee"],
-  artistStats: {
-    name: "You",
-    streams: "420.6",
-    hours: "69.4",
-    listeners: "100",
-    countries: "42"
-  },
-  worldCitizen: {
-    title: "Mr. Worldwide",
-    description1: "When it comes to your chaos, borders disappear.",
-    description2: "Your delusions have traveled to {count} countries.",
-    countriesCount: 42,
-    artists: [
-      { name: "Artist 1", country: "USA" },
-      { name: "Artist 2", country: "Japan" },
-      { name: "Artist 3", country: "Germany" },
-      { name: "Artist 4", country: "UK" },
-      { name: "Artist 5", country: "South Korea" },
-      { name: "Artist 6", country: "France" }
-    ]
-  },
-  dashboard: { 
-    topArtistsTitle: "Your Holy Trinity (Plus Two)",
-    topArtists: ["You", "Your best friend", "Your therapist", "Your bed", "Your morning coffee"], 
-    topSongs: ["That one song", "The other one", "The deep cut", "The happy song", "The sad song"], 
-    topGenresTitle: "Your Chaotic Vibes",
-    topGenres: ["Chaotic Soft Pop", "Bed Rotting Lofi", "Panic Pop", "Manifestation Core", "Coffee Shop Jazz"],
-    minutesListened: "69,420"
-  },
-  finale: { 
-    title: "Your 2026 Era",
-    tagline: "Your story is officially wrapped. Your era. Unhinged.",
-    minutesLived: "525,600",
-    minutesLabel: "min lived",
-    topPercent: "1",
-    topPercentLabel: "main character"
-  },
+  dataHighlight: { kicker: "Time on the clock", value: 365, label: "Days of memories", note: "A year full of memorable moments." },
+  highlightCard: { kicker: "Core memory", title: "Tokyo nights", subtitle: "A city worth remembering" },
+  topListTitle: "Favorite moments", topList: ["City walks", "Late nights", "Coffee", "Trips", "Photos"],
+  statProfile: { name: "Zeynep", stat1Label: "Memories", stat1Value: "100", stat2Label: "Trips", stat2Value: "5", stat3Label: "Late nights", stat3Value: "12", stat4Label: "Coffee", stat4Value: "Many" },
+  globalFootprint: { title: "City explorer", description1: "Always exploring.", description2: "A story in motion." },
+  photoRanking: { title: "Favorite moments", items: ["City walks", "Late nights", "Coffee", "Trips", "Photos"] },
+  blockRanking: { title: "Little rituals", items: ["Morning coffee", "Evening walks", "City lights", "Weekend trips", "Photo albums"] },
+  summaryDashboard: { list1Title: "Moments", list1: ["City walks"], list2Title: "Memories", list2: ["Tokyo"], list3Title: "Rituals", list3: ["Coffee"], bottomMetric: "365", bottomMetricLabel: "Days" },
+  finale: { title: "Your story", tagline: "A year to remember.", metricValue: "365", metricLabel: "days", topPercent: "1", topPercentLabel: "explorer" },
+  personalityCard: { title: "Explorer", description: "A curious storyteller.", imagePrompt: "" },
 }
 
 export default function PreviewPlayerClient() {

@@ -1,3 +1,9 @@
+import { signedAssets, signedAsset } from "@/lib/media-assets"
+import { serverDb } from "@/lib/server-db"
+import { canReadWrap } from "@/lib/wrap-access"
+import { headers } from "next/headers"
+import { isAdminRequest } from "@/lib/admin-auth"
+import { LockedWrap } from "./locked-wrap"
 import type { Metadata } from "next"
 import { createClient } from "@supabase/supabase-js"
 import { WrapViewer } from "./wrap-viewer"
@@ -10,16 +16,10 @@ type Props = {
 }
 
 // Supabase client for server-side data fetching
-function getSupabase() {
-  return createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-  )
-}
-
 async function getWrap(slug: string, isPreview: boolean = false) {
-  const supabase = getSupabase()
-
+  if (!/^[a-z0-9-]{1,80}$/.test(slug)) return null
+  const supabase = serverDb()
+  const admin = isPreview && isAdminRequest(await headers())
   const { data, error } = await supabase
     .from("wraps")
     .select("*, plan:plans(name)")
@@ -29,7 +29,9 @@ async function getWrap(slug: string, isPreview: boolean = false) {
   if (error || !data) return null
 
   // Check if active (default true for older wraps that don't have this field)
-  if (data.is_active === false && !isPreview) return null
+  if (data.is_active === false && !admin) return null
+
+  if (data.has_password && !admin && !await canReadWrap(slug, data.password)) return { locked: true }
 
   // Increment view count (fire-and-forget)
   supabase
@@ -50,7 +52,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const { slug } = params
   const wrap = await getWrap(slug, isPreview)
 
-  if (!wrap) {
+  if (!wrap || wrap.locked) {
     return {
       title: "Wrap Not Found — Your Story, Wrapped",
       description: "This wrap doesn't exist or has been removed.",
@@ -87,6 +89,8 @@ export default async function WrapPage(props: Props) {
   const { slug } = params
   const wrap = await getWrap(slug, isPreview)
 
+  if (wrap?.locked) return <LockedWrap slug={slug} />
+
   if (!wrap) {
     return (
       <div className="fixed inset-0 flex flex-col items-center justify-center bg-[#0b0b0b] text-white">
@@ -102,6 +106,7 @@ export default async function WrapPage(props: Props) {
     )
   }
 
+  const signedPhotos = await signedAssets(wrap.photo_urls)
   const planName = Array.isArray(wrap.plan) ? wrap.plan[0]?.name : wrap.plan?.name
   const isBasicPlan = planName === 'basic'
 
@@ -117,11 +122,17 @@ export default async function WrapPage(props: Props) {
     chatExportName: "",
     anniversaryDate: wrap.anniversary_date || "",
     destinationCity: wrap.destination_city || "",
+    whereDidYouMeet: wrap.where_did_you_meet || "",
+    locationVisited: wrap.location_visited || "",
+    tripStartDate: wrap.trip_start_date || "",
+    numberOfPeople: wrap.number_of_people || "",
     travelHours: wrap.travel_hours || "",
     delusionalHabit: wrap.delusional_habit || "",
     birthYear: wrap.birth_year || "",
     storyParagraph: wrap.story_paragraph || "",
-    photos: (wrap.photo_urls || []).slice(0, isBasicPlan ? 2 : undefined).map((url: string, i: number) => ({
+    dedication: wrap.dedication || "",
+    storyTheme: ["romance","scrapbook","minimal"].includes(wrap.story_theme) ? wrap.story_theme : "romance",
+    photos: signedPhotos.slice(0, isBasicPlan ? 2 : undefined).map((url: string, i: number) => ({
       name: `photo-${i + 1}`,
       url,
     })),
@@ -144,7 +155,7 @@ export default async function WrapPage(props: Props) {
   // In basic plan, we slice the pages array instead of aiContent.slides
   // This is now handled inside buildPages using data.isBasicPlan
 
-  const personalityImageUrl = wrap.personality_image_url || null
+  const personalityImageUrl = await signedAsset(wrap.personality_image_url)
 
   return (
     <WrapViewer

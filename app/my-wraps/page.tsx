@@ -1,5 +1,9 @@
 "use client"
 
+import { authenticatedFetch } from "@/lib/authenticated-fetch"
+import { auth } from "@/lib/firebase"
+import { signOut } from "firebase/auth"
+
 import { useState, useEffect } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { Sparkles, Loader2 } from "lucide-react"
@@ -8,6 +12,8 @@ import s from "./page.module.css"
 
 type WrapInfo = {
   slug: string
+  status?: string
+  is_active?: boolean
   name: string
   purpose: string
   created_at: string
@@ -28,12 +34,10 @@ export default function MyWrapsPage() {
   const [isInitializing, setIsInitializing] = useState(true)
 
   useEffect(() => {
-    const savedPhone = localStorage.getItem("verified_phone")
-    if (savedPhone) {
-      handleSearch(savedPhone).finally(() => setIsInitializing(false))
-    } else {
-      setIsInitializing(false)
-    }
+    auth.authStateReady().then(() => {
+      const savedPhone = auth.currentUser?.phoneNumber
+      if (savedPhone) return handleSearch(savedPhone)
+    }).finally(() => setIsInitializing(false))
   }, [])
 
   const handleSearch = async (verifiedPhone: string) => {
@@ -42,7 +46,7 @@ export default function MyWrapsPage() {
     setError(null)
 
     try {
-      const res = await fetch("/api/my-wraps", {
+      const res = await authenticatedFetch("/api/my-wraps", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phone: verifiedPhone }),
@@ -60,6 +64,7 @@ export default function MyWrapsPage() {
   }
 
   const handleReset = () => {
+    void signOut(auth)
     localStorage.removeItem("verified_phone")
     setWraps(null)
     setPhone("")
@@ -166,7 +171,10 @@ export default function MyWrapsPage() {
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: i * 0.06 }}
                     >
-                      <WrapCard wrap={{
+                      {!wrap.is_active ? <div className="rounded-xl border border-cream/20 p-5 text-cream">
+                        <h3 className="font-bold">{wrap.wrap_title || wrap.name}</h3>
+                        <p className="mt-2 text-sm text-cream/65">{wrap.status === "generated" ? "Awaiting review" : "Being prepared"}</p>
+                      </div> : <WrapCard wrap={{
                         name: wrap.wrap_title || wrap.name,
                         purpose: wrap.purpose,
                         slug: wrap.slug,
@@ -175,7 +183,7 @@ export default function MyWrapsPage() {
                         personalityImageUrl: wrap.personality_image_url,
                         cardColor: (wrap as any).card_color,
                         href: `/wrap/${wrap.slug}`
-                      }} />
+                      }} />}
                     </motion.div>
                   ))}
                 </div>

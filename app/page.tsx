@@ -1,3 +1,5 @@
+import { serverDb } from "@/lib/server-db"
+import { signedAsset, signedAssets } from "@/lib/media-assets"
 import { createClient } from "@supabase/supabase-js"
 import { Nav } from '@/components/wrapped/nav'
 import { Hero } from '@/components/wrapped/hero'
@@ -22,23 +24,23 @@ const FEATURED_SLUGS = [
 ]
 
 async function getFeaturedWraps() {
-  const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-  )
+  const supabase = serverDb()
 
   const { data, error } = await supabase
     .from("wraps")
     .select("slug, name, wrap_title, purpose, photo_urls, user_names, personality_image_url, card_color")
     .in("slug", FEATURED_SLUGS)
-    .eq("status", "generated")
+    .eq("status", "generated").eq("is_active", true).eq("is_public", true).eq("has_password", false).eq("showcase_consent", true)
 
   if (error) return []
 
-  return (data || []).sort(
+  const safe = await Promise.all((data || []).map(async w => ({ ...w, photo_urls: await signedAssets(w.photo_urls), personality_image_url: await signedAsset(w.personality_image_url) })))
+  return safe.sort(
     (a, b) => FEATURED_SLUGS.indexOf(a.slug) - FEATURED_SLUGS.indexOf(b.slug),
   )
 }
+
+export const dynamic = "force-dynamic"
 
 export default async function Page() {
   const featuredWraps = await getFeaturedWraps()
@@ -57,10 +59,10 @@ export default async function Page() {
       <DummyWrapsDemo featuredWraps={featuredWraps} />
       <div className="flex w-full flex-col">
         <div className="border-y-4 border-ink bg-yellow py-3">
-          <Marquee text="DESIGN YOUR OWN · FREE DOWNLOAD · INSTANT ·" textClassName="text-ink" />
+          <Marquee text="DESIGN YOUR OWN · PERSONALIZED GIFTS ·" textClassName="text-ink" />
         </div>
         <div className="border-b-4 border-ink bg-purple py-3">
-          <Marquee text="190M MEMORIES WRAPPED · 4.2M ALBUMS ·" reverse textClassName="text-yellow" />
+          <Marquee text="PERSONAL STORIES · CINEMATIC MEMORIES ·" reverse textClassName="text-yellow" />
         </div>
       </div>
 

@@ -1,4 +1,5 @@
-import { createClient } from "@/lib/supabase/server"
+import { signedAsset, signedAssets } from "@/lib/media-assets"
+import { serverDb } from "@/lib/server-db"
 import Link from "next/link"
 import { ArrowLeft, ExternalLink } from "lucide-react"
 import { WrapEditForm } from "./WrapEditForm"
@@ -7,7 +8,7 @@ export default async function WrapEditPage(props: {
   params: Promise<{ slug: string }>
 }) {
   const params = await props.params
-  const supabase = await createClient()
+  const supabase = serverDb()
 
   const { data: wrap, error } = await supabase
     .from("wraps")
@@ -30,6 +31,7 @@ export default async function WrapEditPage(props: {
     )
   }
 
+  const displayWrap = { ...wrap, password: "", photo_urls: await signedAssets(wrap.photo_urls), personality_image_url: await signedAsset(wrap.personality_image_url) }
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between mb-4">
@@ -55,7 +57,7 @@ export default async function WrapEditPage(props: {
         </p>
       </div>
 
-      <WrapEditForm wrap={wrap} />
+      <WrapEditForm wrap={displayWrap} />
     </div>
   )
 }

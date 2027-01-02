@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useRef } from "react"
 import { auth } from "@/lib/firebase"
+import type { RecaptchaVerifier as RecaptchaType } from "firebase/auth"
+declare global { interface Window { recaptchaVerifier?: RecaptchaType } }
 import { RecaptchaVerifier, signInWithPhoneNumber, type ConfirmationResult } from "firebase/auth"
 import * as Sentry from "@sentry/nextjs"
 import { motion, AnimatePresence } from "framer-motion"
@@ -95,7 +97,8 @@ export function PhoneVerifier({
 
     // --- SESSION CHECK ---
     const cachedPhone = typeof window !== 'undefined' ? localStorage.getItem("verified_phone") : null
-    if (cachedPhone === formattedPhone) {
+    await auth.authStateReady()
+    if (cachedPhone === formattedPhone && auth.currentUser?.phoneNumber === formattedPhone) {
       setLoading(true)
       onSuccess(formattedPhone)
       return
@@ -105,22 +108,11 @@ export function PhoneVerifier({
     setLoading(true)
     setError(null)
 
-    // --- DUMMY BYPASS FOR DEVELOPMENT ---
-    if (digitsOnly.includes("1234567890")) {
-      setTimeout(() => {
-        setConfirmationResult({} as any) // Fake confirmation result
-        setStep("OTP")
-        setLoading(false)
-      }, 500)
-      return
-    }
-    // ------------------------------------
-
     try {
       if (!window.recaptchaVerifier) throw new Error("reCAPTCHA not initialized")
       const appVerifier = window.recaptchaVerifier
       
-      Sentry.setUser({ id: formattedPhone })
+
       
       const result = await signInWithPhoneNumber(auth, formattedPhone, appVerifier)
       setConfirmationResult(result)
@@ -132,7 +124,8 @@ export function PhoneVerifier({
       // Reset reCAPTCHA if it failed
       if (window.recaptchaVerifier) {
         window.recaptchaVerifier.render().then((widgetId) => {
-          grecaptcha.reset(widgetId)
+          window.recaptchaVerifier?.clear()
+          window.recaptchaVerifier = undefined
         })
       }
     } finally {
@@ -147,25 +140,10 @@ export function PhoneVerifier({
     setLoading(true)
     setError(null)
 
-    // --- DUMMY BYPASS FOR DEVELOPMENT ---
     const digitsOnly = fullPhone.replace(/\D/g, "")
-    if (digitsOnly.includes("1234567890")) {
-      setTimeout(() => {
-        if (otp === "000000") {
-          if (typeof window !== 'undefined') localStorage.setItem("verified_phone", `+${digitsOnly}`)
-          onSuccess(`+${digitsOnly}`)
-          // Kept loading true purposefully so loader persists until unmount
-        } else {
-          setError("Invalid dummy code. Use 000000.")
-          setLoading(false)
-        }
-      }, 500)
-      return
-    }
-    // ------------------------------------
 
     try {
-      Sentry.setUser({ id: `+${digitsOnly}` })
+
       await confirmationResult.confirm(otp)
       // Success! Pass the strictly formatted phone number up to the parent component
       if (typeof window !== 'undefined') localStorage.setItem("verified_phone", `+${digitsOnly}`)

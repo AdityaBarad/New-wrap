@@ -8,8 +8,10 @@ import { Starburst, Checker } from "@/components/wrapped/shapes"
 import { Field } from "@/components/wrapped/field"
 import { PURPOSES, useWrap } from "@/context/wrap-context"
 import { cn } from "@/lib/utils"
+import { auth } from "@/lib/firebase"
+import { signOut } from "firebase/auth"
 import { PhoneVerifier } from "@/components/auth/phone-verifier"
-import { trackEvent, identifyUser, updateProfile } from "@/lib/mixpanel"
+import { trackEvent, identifyUser } from "@/lib/mixpanel"
 
 export function StageOne() {
   const { data, update, submitStage1, loading, error, draftSessionId } = useWrap()
@@ -17,22 +19,21 @@ export function StageOne() {
   const [hasSession, setHasSession] = useState(false)
 
   useEffect(() => {
-    const savedPhone = localStorage.getItem("verified_phone")
-    const savedName = localStorage.getItem("wrap_name")
-    if (savedPhone && savedName && !data.phone && !data.name) {
-      update({ phone: savedPhone, name: savedName })
-      setHasSession(true)
-    }
+    auth.authStateReady().then(() => {
+      const phone = auth.currentUser?.phoneNumber
+      const name = localStorage.getItem("wrap_name")
+      if (phone && name && !data.phone && !data.name) { update({ phone, name }); setHasSession(true) }
+    })
   }, [data.phone, data.name, update])
 
   const handleSessionContinue = () => {
-    identifyUser(data.phone)
-    updateProfile({ $name: data.name, $phone: data.phone })
+    identifyUser(draftSessionId)
     trackEvent("Lead Form Filled", { draft_session_id: draftSessionId, returning_user: true })
     submitStage1(data.phone)
   }
 
   const clearSession = () => {
+    void signOut(auth)
     localStorage.removeItem("verified_phone")
     localStorage.removeItem("wrap_name")
     update({ phone: "", name: "" })
@@ -147,11 +148,8 @@ export function StageOne() {
                       localStorage.setItem("wrap_name", data.name)
                       
                       // Mixpanel Tracking
-                      identifyUser(phone)
-                      updateProfile({
-                        $name: data.name,
-                        $phone: phone,
-                      })
+                      identifyUser(draftSessionId)
+
                       trackEvent("Lead Form Filled", {
                         draft_session_id: draftSessionId,
                       })

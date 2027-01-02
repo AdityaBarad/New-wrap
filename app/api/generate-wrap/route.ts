@@ -1,3 +1,8 @@
+import { validWrapContent } from "@/lib/validate-ai"
+import { isAdminRequest } from "@/lib/admin-auth"
+import { withinLimit } from "@/lib/rate-limit"
+import { verifiedIdentity, unauthorized } from "@/lib/server-auth"
+import { ownsPaidWrap } from "@/lib/paid-wrap"
 import { NextRequest, NextResponse } from "next/server"
 import * as Sentry from "@sentry/nextjs"
 
@@ -45,7 +50,7 @@ ${birthYear ? `- **Birth year**: ${birthYear}` : ""}
 ${numberOfPeople ? `- **Group size**: ${numberOfPeople} people` : ""}
 - **Photos uploaded**: ${photoCount || 0}
 
-## USER'S STORY (THIS IS THE MOST IMPORTANT INPUT — USE EVERY SINGLE DETAIL)
+## USER'S STORY (THIS IS THE MOST IMPORTANT INPUT)
 "${storyParagraph || "No story provided — improvise based on the profile above."}"
 
 ## INSTRUCTIONS
@@ -58,22 +63,10 @@ Generate creative, personalized, trendy unique content for an 8-slide wrapped ex
 6. Don't assume things on your own, stay with the data only that users gave.
 7. This is NOT about music or songs. Do NOT reference any songs, artists, albums, music, or Spotify-specific terms. This is a STORY wrap about the person's LIFE.
 
-## USE EVERY DETAIL FROM THE STORY
-The user has written a paragraph with many specific details, memories, habits, places, foods, inside jokes, and quirks. You MUST use ALL of them:
-- First, break the user's story into individual facts/details (e.g. "loves phuchkas", "steals hoodies", "fights about AC temperature", "binge watches K-dramas").
-- Then distribute ALL of those details across the slides — every single one must appear somewhere in the output.
-- If the user mentioned 15 things, all 15 must appear across the wrap. Do NOT skip or ignore any detail.
-- Use the less obvious, quirky details for the ranking lists, dashboard items, and stat labels — these are perfect for those slots.
+## STORY GUIDANCE
+Prioritize the most meaningful details. Spread memories across slides and avoid repetitive filler. Important moments may recur naturally when they connect the story. Use a warm, playful tone appropriate to the occasion. Never invent real-world events or personal attributes. Label playful metrics as imaginative.
 
-## ABSOLUTE NO-REPETITION RULE
-Each detail is a ONE-TIME-USE token:
-- If you mention a detail (e.g. "phuchkas", "stealing hoodies", "late night calls") on ANY slide, you are PERMANENTLY BANNED from using that same detail on ANY other slide.
-- Before writing each slide, mentally check: "Have I already used this detail?" If yes, pick a DIFFERENT detail.
-- Spread details evenly — use each one ONLY ONCE across the entire wrap.
-- This applies to ALL fields: intro.sub, highlightCard, topList items, blockRanking items, summaryDashboard lists, globalFootprint descriptions, statProfile labels, dataHighlight note, personalityCard description, and finale tagline.
-- If two slides end up referencing the same food, habit, joke, person, or memory, the ENTIRE output is INVALID.
-
-Return ONLY a valid JSON object (no markdown, no backticks, no explanation) adhering STRICTLY to the following structure and constraints.
+Use strings for all text and metric fields. Return ONLY a valid JSON object (no markdown, no backticks, no explanation) adhering STRICTLY to the following structure and constraints.
 IMPORTANT: The values you generate MUST be wildly creative, unique, and deeply personalized to the user's story. DO NOT use generic Spotify defaults. Capture the true Spotify Wrapped vibe (punchy, rhythmic, slightly roasting, deeply celebratory).
 
 {
@@ -88,6 +81,7 @@ IMPORTANT: The values you generate MUST be wildly creative, unique, and deeply p
   },
   "dataHighlight": {
     "kicker": "2-4 word label for the big number slide — ${anniversaryDate ? 'The number is DAYS since their anniversary/first date. Frame kicker, label, and note around days together.' : tripStartDate ? 'The number is DAYS since their trip started. Frame kicker, label, and note around the trip duration.' : birthYear ? `The number is their AGE (born ${birthYear}, currently ${new Date().getFullYear() - Number(birthYear)} years old). Frame kicker, label, and note around their age/years of life.` : 'Frame it around a fun made-up stat.'}",
+    "value": "A numeric value for the highlight",
     "label": "What the number represents (e.g. DAYS SINCE WE MET, YEARS OF EXCELLENCE)",
     "note": "A witty 1-2 sentence observation about this number."
   },
@@ -149,7 +143,7 @@ IMPORTANT: The values you generate MUST be wildly creative, unique, and deeply p
   "personalityCard": {
     "title": "A 1-2 word personality archetype",
     "description": "A punchy 1-2 sentence description of why they got this personality.",
-    "imagePrompt": "A highly detailed image generation prompt for Stable Diffusion. It MUST specify: 'Spotify Wrapped character card style, flat vector illustration and mystical.' followed by the specific imagery for the archetype. CRUCIAL: The prompt MUST accurately reflect the users involved based on their names, inferred genders, and the wrap's purpose. Avoid defaulting to generic genders—tailor the character representations specifically to the provided names and story."
+    "imagePrompt": "A highly detailed image generation prompt for Stable Diffusion. It MUST specify: 'Spotify Wrapped character card style, flat vector illustration and mystical.' followed by the specific imagery for the archetype. CRUCIAL: The prompt MUST accurately reflect the users involved based on the explicitly provided story and purpose. Use gender-neutral imagery when the story does not specify gender."
   }
 }
 
@@ -205,6 +199,9 @@ function extractGroqText(response: Record<string, unknown>): string {
 let currentKeyIndex = 0
 
 export async function POST(req: NextRequest) {
+  const admin = isAdminRequest(req.headers)
+  const identity = admin ? { uid: "admin", phone: "" } : await verifiedIdentity(req)
+  if (!identity) return unauthorized()
   try {
     // Load all available numbered API keys from environment
     const apiKeys = [
@@ -232,13 +229,14 @@ export async function POST(req: NextRequest) {
     console.log(`[generate-wrap] Using API Key #${keyIndexToUse + 1} of ${apiKeys.length} available keys`);
 
     const body = await req.json()
+    if (!admin && !await ownsPaidWrap(body.slug, identity.phone)) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+    if (!await withinLimit('text:' + identity.uid + ':' + String(body.slug), 3600, 10)) return NextResponse.json({ error: "Too many requests. Try again later." }, { status: 429 })
+    if (JSON.stringify(body).length > 30000) return NextResponse.json({ error: "Request too large" }, { status: 413 })
 
-    if (body?.phone) {
-      Sentry.setUser({ id: body.phone })
-    }
+
 
     const prompt = buildPrompt(body)
-    console.log("[generate-wrap] Full prompt:\n", prompt)
+
 
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 45000)
@@ -306,7 +304,7 @@ export async function POST(req: NextRequest) {
         parsed = JSON.parse(repaired)
         console.log("[generate-wrap] JSON repair succeeded")
       } catch {
-        console.error("[generate-wrap] JSON repair also failed. Raw text (first 1000 chars):", cleaned.slice(0, 1000))
+        console.error("[generate-wrap] JSON repair failed")
         Sentry.captureException(new Error(`JSON repair failed`))
         return NextResponse.json(
           { error: "AI returned malformed JSON" },
@@ -317,12 +315,7 @@ export async function POST(req: NextRequest) {
 
     // Basic structural validation
     if (
-      !parsed.intro ||
-      !parsed.dataHighlight ||
-      !(parsed.highlightCard || parsed.topTrack) ||
-      !(parsed.summaryDashboard || parsed.dashboard) ||
-      !parsed.finale ||
-      !parsed.personalityCard
+      !validWrapContent(parsed)
     ) {
       console.error("[generate-wrap] Invalid JSON structure. Keys found:", Object.keys(parsed))
       Sentry.captureException(new Error(`Invalid JSON structure`))
