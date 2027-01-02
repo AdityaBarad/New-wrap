@@ -10,7 +10,7 @@ export async function POST(req: Request) {
   try {
     const { slug } = await req.json()
     if (!await ownsPaidWrap(slug,identity.phone)) return NextResponse.json({ error:"Forbidden" },{status:403})
-    try { await runFulfillment(slug) } catch { /* Cron will retry the persisted job. */ }
+    try { await runFulfillment(slug) } catch { /* The persisted job can be retried by the customer or an administrator. */ }
     const { data } = await serverDb().from("wraps").select("status,is_active").eq("slug",slug).single()
     return NextResponse.json({ ready:data?.status === "generated", active:data?.is_active === true })
   } catch { return NextResponse.json({ error:"Unable to check order" },{status:500}) }
