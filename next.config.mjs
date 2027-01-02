@@ -1,6 +1,9 @@
 import { withSentryConfig } from '@sentry/nextjs';
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  async redirects() {
+    return [{ source: "/gifts/couple", destination: "/create?purpose=couple", permanent: false }]
+  },
   typescript: {
     ignoreBuildErrors: false,
   },
