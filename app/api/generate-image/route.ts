@@ -1,9 +1,19 @@
+import { isAdminRequest } from "@/lib/admin-auth"
+import { withinLimit } from "@/lib/rate-limit"
+import { verifiedIdentity, unauthorized } from "@/lib/server-auth"
+import { ownsPaidWrap } from "@/lib/paid-wrap"
 import { NextRequest, NextResponse } from "next/server"
 import * as Sentry from "@sentry/nextjs"
 
 export async function POST(req: NextRequest) {
+  const admin = isAdminRequest(req.headers)
+  const identity = admin ? { uid: "admin", phone: "" } : await verifiedIdentity(req)
+  if (!identity) return unauthorized()
   try {
-    const { prompt } = await req.json()
+    const { prompt, slug } = await req.json()
+    if (!admin && !await ownsPaidWrap(slug, identity.phone)) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+    if (!await withinLimit('image:' + identity.uid + ':' + String(slug), 3600, 10)) return NextResponse.json({ error: "Too many requests. Try again later." }, { status: 429 })
+    if (typeof prompt !== "string" || prompt.length > 4000) return NextResponse.json({ error: "Invalid prompt" }, { status: 400 })
 
     if (!prompt) {
       return NextResponse.json(
@@ -36,7 +46,7 @@ export async function POST(req: NextRequest) {
             status: 200,
             headers: {
               "Content-Type": "image/png",
-              "Cache-Control": "public, max-age=31536000",
+              "Cache-Control": "private, no-store",
             },
           })
         } else {
@@ -48,8 +58,10 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    if (process.env.ALLOW_EXTERNAL_IMAGE_FALLBACK !== "true") return NextResponse.json({ error: "Image provider unavailable" }, { status: 503 })
+
     // Fallback to Pollinations.ai (Free, no keys required)
-    console.log("[generate-image] Using Pollinations.ai fallback for prompt:", prompt)
+    console.warn("[generate-image] Using configured fallback")
     const encodedPrompt = encodeURIComponent(prompt)
     const pollinationsUrl = `https://image.pollinations.ai/prompt/${encodedPrompt}?width=512&height=768&nologo=true`
     
@@ -65,7 +77,7 @@ export async function POST(req: NextRequest) {
       status: 200,
       headers: {
         "Content-Type": "image/jpeg",
-        "Cache-Control": "public, max-age=31536000",
+        "Cache-Control": "private, no-store",
       },
     })
 

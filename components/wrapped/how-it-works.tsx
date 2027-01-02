@@ -6,7 +6,7 @@ const STEPS = [
   {
     n: '01',
     title: 'Dump It All',
-    body: 'Connect your camera roll, notes, and apps. Upload the receipts of your era in one messy drop.',
+    body: 'Add your favorite photos and tell us a few meaningful memories.',
     color: 'text-green',
     bg: 'bg-green',
   },
@@ -20,7 +20,7 @@ const STEPS = [
   {
     n: '03',
     title: 'Flex It',
-    body: 'Swipe through your rollout, export vertical stories, and post before anyone else drops theirs.',
+    body: 'Open your story on a phone and share the link with someone special.',
     color: 'text-orange',
     bg: 'bg-orange',
   },

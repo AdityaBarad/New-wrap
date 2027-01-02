@@ -49,9 +49,7 @@ export function Footer() {
 
         <div className="mt-8 flex flex-col items-start justify-between gap-8 border-b-4 border-ink pb-14 md:flex-row md:items-end">
           <p className="max-w-md text-pretty text-lg font-medium leading-relaxed text-ink/70">
-            The moment is not going to romanticize itself. Build your cinematic
-            recap in minutes — free, instant, and built to break the
-            timeline.
+            Create a personalized story gift. Explore the available plans and delivery times before checkout.
           </p>
           <motion.a
             href="/create"

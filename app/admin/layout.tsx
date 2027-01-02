@@ -1,10 +1,14 @@
+import { headers } from "next/headers"
+import { isAdminRequest } from "@/lib/admin-auth"
+import { notFound } from "next/navigation"
 import { AdminSidebar } from "./components/AdminSidebar"
 
-export default function AdminLayout({
+export default async function AdminLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
+  if (!isAdminRequest(await headers())) notFound()
   return (
     <div className="flex min-h-screen bg-gray-50 text-gray-900">
       <AdminSidebar />

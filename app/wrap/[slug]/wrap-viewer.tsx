@@ -119,7 +119,7 @@ export function WrapViewer({ wrapData, aiContent, personalityImageUrl, slug, vie
                   transition={{ delay: 0.2 }}
                   className="font-display text-sm font-black uppercase tracking-[0.3em] text-green sm:text-base"
                 >
-                  {!isUnlocked ? "Protected Wrap" : "Ready for the recap?"}
+                  {!isUnlocked ? "Protected Wrap" : wrapData.purpose === "couple" ? "A gift for you" : "Ready for the recap?"}
                 </motion.p>
                 
                 <motion.h1
@@ -168,7 +168,7 @@ export function WrapViewer({ wrapData, aiContent, personalityImageUrl, slug, vie
                     disabled={!imagesReady}
                     className="mt-12 rounded-full bg-cream px-10 py-4 font-sans text-sm font-bold uppercase tracking-widest text-ink shadow-[0_0_40px_rgba(238,238,228,0.3)] transition-transform hover:scale-105 active:scale-95 disabled:opacity-70 disabled:cursor-wait"
                   >
-                    {imagesReady ? "Unwrap" : "Loading..."}
+                    {imagesReady ? (wrapData.purpose === "couple" ? "Open your story" : "Unwrap") : "Loading..."}
                   </motion.button>
                 )}
               </div>

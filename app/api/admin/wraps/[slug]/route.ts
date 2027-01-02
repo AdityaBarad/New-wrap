@@ -1,3 +1,6 @@
+import { assetPath } from "@/lib/media-assets"
+import { serverDb } from "@/lib/server-db"
+import { hashPassword } from "@/lib/wrap-access"
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 import * as Sentry from "@sentry/nextjs"
@@ -23,7 +26,7 @@ export async function PATCH(
     }
 
     const { 
-      wrap_title, purpose, photo_urls, is_active, ai_content, has_password, password,
+      wrap_title, purpose, photo_urls, is_active, ai_content, has_password, password, showcase_consent,
       user_names, anniversary_date, destination_city, travel_hours, where_did_you_meet,
       location_visited, trip_start_date, number_of_people, delusional_habit, birth_year,
       story_paragraph, song_video_id, song_title, song_artist, card_color
@@ -31,13 +34,14 @@ export async function PATCH(
 
     // Convert empty strings to null for optional fields to avoid type/enum constraint errors
     const updatePayload = {
+      showcase_consent: typeof showcase_consent === "boolean" ? showcase_consent : undefined,
       wrap_title: wrap_title || null,
       purpose: purpose || null,
-      photo_urls,
+      photo_urls: Array.isArray(photo_urls) ? photo_urls.map((v: string) => assetPath(v) ? "wrapasset:" + assetPath(v) : v) : undefined,
       is_active,
       ai_content,
       has_password,
-      password: password || null,
+      password: has_password ? (password ? (String(password).startsWith("scrypt:") ? password : hashPassword(String(password))) : undefined) : null,
       user_names: user_names || null,
       anniversary_date: anniversary_date || null,
       destination_city: destination_city || null,
@@ -55,7 +59,7 @@ export async function PATCH(
       card_color: card_color || null
     }
 
-    const supabase = getSupabase()
+    const supabase = serverDb()
     
     const { data, error } = await supabase
       .from("wraps")

@@ -24,7 +24,7 @@ const FAQS = [
   },
   {
     q: 'How long does it take to get my Wrap?',
-    a: 'Your personalized Wrapped experience is generated and delivered instantly!',
+    a: 'Delivery depends on your plan. Elite is designed for instant generation, and Basic includes manual review within 1–2 days. Check your order status after payment.',
   },
 ]
 

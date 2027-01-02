@@ -1,49 +1,26 @@
-import { NextRequest, NextResponse } from "next/server"
-import * as Sentry from "@sentry/nextjs"
-import Razorpay from "razorpay"
-import { createClient } from "@supabase/supabase-js"
+import { withinLimit } from "@/lib/rate-limit"
+import { NextResponse } from "next/server"
+import { randomUUID } from "node:crypto"
+import { verifiedIdentity, unauthorized } from "@/lib/server-auth"
+import { serverDb } from "@/lib/server-db"
+import { razorpayApi } from "@/lib/razorpay-server"
 
-const razorpay = new Razorpay({
-  key_id: process.env.RAZORPAY_KEY_ID!,
-  key_secret: process.env.RAZORPAY_KEY_SECRET!,
-})
-
-export async function POST(req: NextRequest) {
+export async function POST(req: Request) {
+  const identity = await verifiedIdentity(req)
+  if (!identity) return unauthorized()
   try {
     const { planName, wrapSlug } = await req.json()
-
-    if (!planName || !wrapSlug) {
-      return NextResponse.json({ error: "Missing plan or wrap slug" }, { status: 400 })
-    }
-
-    const supabase = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    )
-
-    // Fetch plan details
-    const { data: plan, error: planError } = await supabase
-      .from("plans")
-      .select("*")
-      .eq("name", planName)
-      .single()
-
-    if (planError || !plan) {
-      return NextResponse.json({ error: "Invalid plan" }, { status: 400 })
-    }
-
-    const amountInPaise = Math.round(plan.price * 100)
-
-    const order = await razorpay.orders.create({
-      amount: amountInPaise,
-      currency: "INR",
-      receipt: `receipt_${wrapSlug}`,
-    })
-
+    if (!["basic","elite"].includes(planName) || typeof wrapSlug !== "string")
+      return NextResponse.json({ error: "Invalid order" }, { status: 400 })
+    if (!await withinLimit('order:' + identity.uid, 3600, 20)) return NextResponse.json({ error: "Too many requests. Try again later." }, { status: 429 })
+    const db = serverDb()
+    const { data: wrap, error: wrapError } = await db.from("wraps").select("slug,status").eq("slug", wrapSlug).eq("phone", identity.phone).single()
+    if (wrapError || !wrap) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+    const { data: plan, error } = await db.from("plans").select("id,price").eq("name", planName).single()
+    const amount = Math.round(Number(plan?.price) * 100)
+    if (error || !plan || !Number.isSafeInteger(amount) || amount <= 0) return NextResponse.json({ error: "Invalid plan" }, { status: 400 })
+    const order = await razorpayApi("orders", { amount, currency: "INR", receipt: randomUUID(),
+      notes: { wrap_slug: wrapSlug, plan_id: plan.id, uid: identity.uid } })
     return NextResponse.json({ order, planId: plan.id })
-  } catch (error) {
-    console.error("Razorpay order creation error:", error)
-    Sentry.captureException(error)
-    return NextResponse.json({ error: "Failed to create order" }, { status: 500 })
-  }
+  } catch { return NextResponse.json({ error: "Failed to create order" }, { status: 500 }) }
 }

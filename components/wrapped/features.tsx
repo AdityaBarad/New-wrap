@@ -15,7 +15,7 @@ const FEATURES = [
   },
   {
     title: 'Drop Your Memories',
-    body: 'Upload photos, voice notes, texts. We cut them out and frame them in chaos.',
+    body: 'Add your favorite photos and story details to create a personalized experience.',
     icon: Camera,
     bg: 'bg-pink',
     fg: 'text-ink',
@@ -31,7 +31,7 @@ const FEATURES = [
   },
   {
     title: 'Built To Be Shared',
-    body: 'Vertical story format, one-tap export, engineered for the algorithm.',
+    body: 'Share your personalized story with a unique link.',
     icon: Share2,
     bg: 'bg-yellow',
     fg: 'text-ink',
@@ -47,7 +47,7 @@ const FEATURES = [
   },
   {
     title: 'Instant Rollout',
-    body: 'No waiting. Your cinematic album renders live, section by section.',
+    body: 'Delivery time depends on your selected plan.',
     icon: Zap,
     bg: 'bg-cream',
     fg: 'text-ink',

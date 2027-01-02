@@ -1,74 +1,23 @@
-'use client'
+"use client"
 
-import Image from 'next/image'
-import { Pop, Stagger, StaggerItem } from './motion'
-import { Starburst } from './shapes'
+import { Pop } from "./motion"
 
-const QUOTES = [
-  {
-    quote: 'Posted my Wrapped and my group chat has not recovered. This is the flex of the era.',
-    name: 'Emily Carter',
-    bg: 'bg-green',
-    fg: 'text-ink',
-  },
-  {
-    quote: 'The AI called out my 3AM snack runs by name. Rude. Accurate. Obsessed.',
-    name: 'Marcus Jenkins',
-    bg: 'bg-pink',
-    fg: 'text-ink',
-  },
-  {
-    quote: 'It made my mundane life feel like a Netflix trailer. 10/10 would relive.',
-    name: 'Sophia Patel',
-    bg: 'bg-yellow',
-    fg: 'text-ink',
-  },
-  {
-    quote: 'Every transition slaps. Feels like a premium app, not a screenshot generator.',
-    name: 'James Miller',
-    bg: 'bg-orange',
-    fg: 'text-ink',
-  },
-  {
-    quote: 'My recap in review made me cry then made me laugh. Emotional whiplash. Loved it.',
-    name: 'Olivia Brown',
-    bg: 'bg-cream',
-    fg: 'text-ink',
-  },
+const occasions = [
+  ["Anniversary","Celebrate the first date, the little rituals and everything since."],
+  ["Birthday","Make a personal tribute from favorite photos and memories."],
+  ["Long distance","Share a story link across the miles when you cannot be together."]
 ]
-
 export function Testimonials() {
-  return (
-    <section id="testimonials" className="relative w-full bg-ink px-4 py-20 md:px-8 md:py-28">
-      <div className="mx-auto max-w-[1600px]">
-        <Pop from="up" className="mb-12 text-center">
-          <p className="mb-3 flex items-center justify-center gap-2 font-display text-sm font-black uppercase tracking-widest text-green">
-            <Starburst className="size-5" color="var(--wr-green)" spikes={10} /> The Hype
-          </p>
-          <h2 className="text-balance font-display text-5xl font-black uppercase leading-[0.9] tracking-tighter text-foreground md:text-7xl">
-            People are <span className="text-pink">unwell</span> about it.
-          </h2>
-        </Pop>
-
-        <Stagger className="columns-1 gap-4 sm:columns-2 lg:columns-3 [&>*]:mb-4">
-          {QUOTES.map((q) => (
-            <StaggerItem key={q.name} className="break-inside-avoid">
-              <figure
-                className={`rounded-2xl border-4 border-ink ${q.bg} ${q.fg} p-6 transition-transform duration-200 hover:-rotate-1`}
-              >
-                <blockquote className="font-display text-xl font-black uppercase leading-tight tracking-tight md:text-2xl">
-                  &ldquo;{q.quote}&rdquo;
-                </blockquote>
-                <figcaption className="mt-5 flex items-center gap-3">
-                  <div className="font-display leading-tight">
-                    <p className="text-sm font-black uppercase">{q.name}</p>
-                  </div>
-                </figcaption>
-              </figure>
-            </StaggerItem>
-          ))}
-        </Stagger>
+  return <section id="testimonials" className="w-full bg-ink px-4 py-20 md:px-8">
+    <div className="mx-auto max-w-6xl">
+      <Pop from="up"><p className="font-display text-sm font-bold uppercase tracking-widest text-green">Gift inspiration</p>
+        <h2 className="mt-3 font-display text-5xl font-black uppercase tracking-tighter text-cream md:text-7xl">Moments to celebrate</h2>
+      </Pop>
+      <div className="mt-8 grid gap-4 md:grid-cols-3">
+        {occasions.map(([title,description])=><article key={title} className="rounded-2xl border border-cream/20 p-6 text-cream">
+          <h3 className="text-2xl font-bold text-pink">{title}</h3><p className="mt-3 text-cream/70">{description}</p>
+        </article>)}
       </div>
-    </section>
-  )
+    </div>
+  </section>
 }

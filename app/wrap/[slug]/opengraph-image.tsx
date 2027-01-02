@@ -1,19 +1,15 @@
+import { serverDb } from "@/lib/server-db"
+import { signedAssets, signedAsset } from "@/lib/media-assets"
 import { ImageResponse } from "next/og"
 import { createClient } from "@supabase/supabase-js"
 import { getCardColor } from "@/lib/color"
 
+export const dynamic = "force-dynamic"
 export const alt = "Story Wrapped"
 export const size = { width: 1080, height: 1080 }
 export const contentType = "image/png"
 
 // Supabase client for fetching wrap data
-function getSupabase() {
-  return createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-  )
-}
-
 const PURPOSE_LABELS: Record<string, string> = {
   couple: "COUPLE",
   travel: "TRAVEL",
@@ -24,10 +20,12 @@ const PURPOSE_LABELS: Record<string, string> = {
 
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const supabase = getSupabase()
+  const supabase = serverDb()
   const { data: wrap, error } = await supabase
     .from("wraps")
     .select("*")
+    .eq("is_active", true)
+    .eq("has_password", false)
     .eq("slug", slug)
     .maybeSingle()
 
@@ -47,8 +45,8 @@ export default async function Image({ params }: { params: Promise<{ slug: string
   const cardColor = wrap.card_color || getCardColor(wrap.slug)
   const label = PURPOSE_LABELS[wrap.purpose] ?? wrap.purpose?.toUpperCase() ?? "WRAP"
   
-  const photos = wrap.photo_urls || []
-  const photo1 = photos[0] || wrap.personality_image_url
+  const photos = await signedAssets(wrap.photo_urls)
+  const photo1 = photos[0] || await signedAsset(wrap.personality_image_url)
   const photo2 = photos.length > 1 ? photos[1] : null
   const photo3 = photos.length > 2 ? photos[2] : null
 

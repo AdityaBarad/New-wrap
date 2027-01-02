@@ -1,3 +1,4 @@
+import { serverDb } from "@/lib/server-db"
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 import * as Sentry from "@sentry/nextjs"
@@ -24,7 +25,7 @@ export async function PATCH(
 
     const { called, call_status, admin_notes } = body
 
-    const supabase = getSupabase()
+    const supabase = serverDb()
     
     const { data, error } = await supabase
       .from("users")

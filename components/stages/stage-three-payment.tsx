@@ -1,5 +1,7 @@
 "use client"
 
+import { authenticatedFetch } from "@/lib/authenticated-fetch"
+
 import { useState, useEffect } from "react"
 import { motion } from "@/components/wrapped/motion"
 import { useWrap } from "@/context/wrap-context"
@@ -27,7 +29,7 @@ function MiniWrapsyLogo({ className }: { className?: string }) {
 }
 
 export function StageThreePayment() {
-  const { data, wrapSlug, generateWrap, error, draftSessionId } = useWrap()
+  const { data, wrapSlug, error, draftSessionId, setStage } = useWrap()
   const [loadingPlan, setLoadingPlan] = useState<string | null>(null)
   const [paymentError, setPaymentError] = useState<string | null>(null)
   const [plans, setPlans] = useState<any[] | null>(null)
@@ -56,7 +58,7 @@ export function StageThreePayment() {
     trackMetaEvent("InitiateCheckout", { value: price, currency: "INR" })
 
     try {
-      const res = await fetch("/api/razorpay/create-order", {
+      const res = await authenticatedFetch("/api/razorpay/create-order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ planName, wrapSlug }),
@@ -75,7 +77,7 @@ export function StageThreePayment() {
         handler: async (response: any) => {
           let verificationSuccess = false;
           try {
-            const verifyRes = await fetch("/api/razorpay/verify", {
+            const verifyRes = await authenticatedFetch("/api/razorpay/verify", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
@@ -89,6 +91,8 @@ export function StageThreePayment() {
 
             if (!verifyRes.ok) throw new Error("Payment verification failed")
 
+            const verified = await verifyRes.json()
+            if (verified.wrapSlug !== wrapSlug || verified.planName !== planName) throw new Error("Payment does not match this selection")
             verificationSuccess = true;
             incrementProfile("Total Spent", price)
             incrementProfile("Wraps Created", 1)
@@ -109,7 +113,16 @@ export function StageThreePayment() {
               }
             }
 
-            await generateWrap(planName)
+            const fulfillment = await authenticatedFetch("/api/fulfill-wrap", {
+              method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: wrapSlug })
+            })
+            const result = fulfillment.ok ? await fulfillment.json() : { ready: false }
+            if (result.ready && result.active && wrapSlug) {
+              window.location.href = "/wrap/" + wrapSlug
+            } else {
+              setPaymentError("Payment received. Your Wrap is being prepared. Check My Wraps for updates.")
+              setLoadingPlan(null)
+            }
 
           } catch (err: any) {
             if (verificationSuccess) {
@@ -160,7 +173,7 @@ export function StageThreePayment() {
             Choose your Wrapsy plan
           </h2>
           <p className="mx-auto max-w-xl font-sans text-base" style={{ color: "#9ca3af", marginTop: "16px" }}>
-            Listen without limits on your phone, speaker, and other devices.
+            Choose the story experience and delivery time that suit your gift.
           </p>
         </div>
 
@@ -174,6 +187,20 @@ export function StageThreePayment() {
             {error}
           </div>
         )}
+
+        <section className="mx-auto mb-8 max-w-3xl rounded-2xl border border-white/15 bg-white/5 p-5 text-white">
+          <div className="flex items-start justify-between gap-4">
+            <div><p className="text-xs font-bold uppercase tracking-widest text-green">Your gift preview</p>
+              <h3 className="mt-2 text-xl font-bold">{data.wrapTitle || data.userNames}</h3>
+              <p className="mt-1 text-sm text-white/70">{data.userNames} · {(data.photos || []).filter(Boolean).length} photos</p>
+            </div>
+            <button type="button" disabled={!!loadingPlan} onClick={()=>setStage(2)} className="rounded-full border border-white/25 px-4 py-2 text-sm font-semibold">Edit details</button>
+          </div>
+          <div className="mt-4 flex gap-2 overflow-x-auto">
+            {(data.photos || []).filter(Boolean).slice(0,5).map((photo,i)=><img key={photo.url} src={photo.url} alt={"Gift photo " + (i+1)} className="size-16 shrink-0 rounded-lg object-cover"/>)}
+          </div>
+          {data.dedication && <p className="mt-4 text-sm text-white/80">“{data.dedication}”</p>}
+        </section>
 
         <div className="flex flex-col-reverse items-center justify-center gap-6 md:flex-row md:items-stretch">
 

@@ -1,5 +1,7 @@
 "use client"
 
+import { authenticatedFetch } from "@/lib/authenticated-fetch"
+
 import {
   createContext,
   useCallback,
@@ -57,6 +59,8 @@ export type WrapData = {
   photos: LocalPhoto[]
   // AI personalization
   storyParagraph: string
+  dedication?: string
+  storyTheme?: "romance" | "scrapbook" | "minimal"
   // Selected song
   song: SongData | null
   // Plan type
@@ -110,7 +114,7 @@ type WrapContextValue = {
   draftSessionId: string
   update: (patch: Partial<WrapData>) => void
   setStage: (s: Stage) => void
-  submitStage1: () => Promise<boolean>
+  submitStage1: (verifiedPhone?: string) => Promise<boolean>
   submitStage2: () => Promise<boolean>
   generateWrap: (planName: string) => Promise<boolean>
   reset: () => void
@@ -118,8 +122,11 @@ type WrapContextValue = {
 
 const WrapContext = createContext<WrapContextValue | null>(null)
 
-/** Upload a blob: URL or File directly to Supabase Storage. */
-export async function uploadBlobToSupabase(blobUrl: string, bucket: string, path: string, fileObj?: File): Promise<string | null> {
+function extForType(type: string) {
+  return type.includes("png") ? "png" : type.includes("webp") ? "webp" : "jpg"
+}
+/** Upload through the authenticated server endpoint. */
+export async function uploadBlobToSupabase(blobUrl: string, bucket: string, path: string, fileObj?: File, admin = false): Promise<string | null> {
   try {
     let blob: Blob
     let contentType: string
@@ -133,34 +140,27 @@ export async function uploadBlobToSupabase(blobUrl: string, bucket: string, path
       contentType = blob.type
     }
     
-    const supabase = createClient()
-    
-    // Attempt to parse extension from content type (default to jpg)
-    let ext = "jpg"
-    if (contentType.includes("png")) ext = "png"
-    if (contentType.includes("webp")) ext = "webp"
-    if (contentType.includes("gif")) ext = "gif"
-    
-    const fullPath = `${path}.${ext}`
-    
-    const { error } = await supabase.storage
-      .from(bucket)
-      .upload(fullPath, blob, {
-        contentType,
-        upsert: true,
-      })
-      
-    if (error) {
-      console.error("[uploadBlobToSupabase] Storage upload error:", error)
-      Sentry.captureException(new Error(`Frontend Supabase Upload Error: ${error.message || JSON.stringify(error)}`))
-      return null
+    if (blob.size > 3000000 || !["image/jpeg","image/png","image/webp"].includes(contentType)) {
+      const bitmap = await createImageBitmap(blob)
+      const scale = Math.min(1, 1920 / Math.max(bitmap.width, bitmap.height))
+      const canvas = document.createElement("canvas")
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale))
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale))
+      const ctx = canvas.getContext("2d")
+      if (!ctx) throw new Error("Image processing unavailable")
+      ctx.drawImage(bitmap,0,0,canvas.width,canvas.height)
+      bitmap.close()
+      const compressed = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve,"image/jpeg",0.82))
+      if (!compressed || compressed.size > 3500000) throw new Error("Image is too large")
+      blob = compressed
+      contentType = blob.type
     }
-    
-    const { data: urlData } = supabase.storage
-      .from(bucket)
-      .getPublicUrl(fullPath)
-      
-    return urlData.publicUrl
+    const form = new FormData()
+    form.append("file", blob, "image." + extForType(contentType))
+    const res = admin ? await fetch("/api/admin/upload-asset", { method: "POST", body: form }) : await authenticatedFetch("/api/upload-asset", { method: "POST", body: form })
+    if (!res.ok) throw new Error("Image upload failed")
+    const result = await res.json()
+    return result.url || null
   } catch (err) {
     console.error("[uploadBlobToSupabase] Upload failed:", err)
     Sentry.captureException(err)
@@ -175,6 +175,7 @@ export function WrapProvider({
   initialImageUrl,
   initialWrapSlug,
   initialWrapUrl,
+  initialPurpose,
 }: {
   children: ReactNode
   initialWrapData?: WrapData
@@ -182,9 +183,10 @@ export function WrapProvider({
   initialImageUrl?: string | null
   initialWrapSlug?: string | null
   initialWrapUrl?: string | null
+  initialPurpose?: Purpose
 }) {
   const [stage, setStage] = useState<Stage>(initialWrapData && initialAiContent ? 3 : 1)
-  const [data, setData] = useState<WrapData>(initialWrapData || initialData)
+  const [data, setData] = useState<WrapData>(initialWrapData || { ...initialData, purpose: initialPurpose || null })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [aiContent, setAiContent] = useState<AiWrapContent | null>(initialAiContent || null)
@@ -212,10 +214,11 @@ export function WrapProvider({
   /** Call the Gemini API route to generate personalized wrap content */
   const generateAiContent = useCallback(async (wrapData: WrapData): Promise<AiWrapContent> => {
     try {
-      const res = await fetch("/api/generate-wrap", {
+      const res = await authenticatedFetch("/api/generate-wrap", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          slug: wrapData.slug,
           purpose: wrapData.purpose,
           userNames: wrapData.userNames,
           anniversaryDate: wrapData.anniversaryDate,
@@ -254,7 +257,7 @@ export function WrapProvider({
     
     setLoading(true)
     try {
-      const res = await fetch("/api/save-lead", {
+      const res = await authenticatedFetch("/api/save-lead", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: data.name, phone: phoneToUse }),
@@ -275,22 +278,22 @@ export function WrapProvider({
     }
   }, [data, update])
 
-  const submitStage2 = useCallback(async () => {
+  const submitStage2 = useCallback(async (): Promise<boolean> => {
     setError(null)
     
     if (data.hasPassword && (!data.password || data.password.trim().length === 0)) {
       setError("Please enter a password for your wrap.")
-      return
+      return false
     }
 
-    if (!data.storyParagraph || data.storyParagraph.length < 800) {
-      setError("Please write at least 800 characters so the AI can generate a highly personalized story for you.")
-      return
+    if (!data.storyParagraph || data.storyParagraph.trim().length < 80) {
+      setError("Please write at least 80 characters so the AI can generate a highly personalized story for you.")
+      return false
     }
 
     setLoading(true)
     try {
-      const res = await fetch("/api/save-draft-wrap", {
+      const res = await authenticatedFetch("/api/save-draft-wrap", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ wrapData: data }),
@@ -315,7 +318,7 @@ export function WrapProvider({
           whats_this_for: data.whatsThisFor,
           story_length: data.storyParagraph?.length || 0,
           photo_count: (data.photos || []).filter(Boolean).length,
-          has_custom_song: !!data.songUrl,
+          has_custom_song: !!data.song,
           destination: data.destinationCity,
         })
       })
@@ -343,10 +346,10 @@ export function WrapProvider({
       let personalityBlobUrl: string | null = null
       if ((content as any).personalityCard?.imagePrompt) {
         try {
-          const res = await fetch("/api/generate-image", {
+          const res = await authenticatedFetch("/api/generate-image", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ prompt: (content as any).personalityCard.imagePrompt }),
+            body: JSON.stringify({ slug: data.slug, prompt: (content as any).personalityCard.imagePrompt }),
           })
 
           if (res.ok) {
@@ -390,7 +393,7 @@ export function WrapProvider({
           }
         }
 
-        const saveRes = await fetch("/api/save-wrap", {
+        const saveRes = await authenticatedFetch("/api/save-wrap", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -412,7 +415,7 @@ export function WrapProvider({
             // Short delay to allow Mixpanel to flush before unloading page
             await new Promise((resolve) => setTimeout(resolve, 500))
             window.location.href = `/wrap/${slug}`
-            return new Promise(() => {}) // Hang the promise forever while redirecting
+            return true
           } else {
             // For basic plan, stop loading and show basic success screen (which is Stage 4 without aiLoading)
             setAiLoading(false)

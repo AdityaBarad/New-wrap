@@ -1,5 +1,7 @@
 "use client"
 
+import { CoupleStoryScene } from "@/components/player/couple-story"
+
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { motion, useInView, AnimatePresence } from "framer-motion"
 import { Check, LinkIcon, RotateCcw, Share2, ChevronLeft } from "lucide-react"
@@ -2280,9 +2282,10 @@ export function buildPages(
   const photoRankingTitle = ai.photoRanking?.title || list1Title || "Top Things"
   const photoRankingItems = ai.photoRanking?.items || dashboardList1 || ["Thing 1", "Thing 2", "Thing 3", "Thing 4", "Thing 5"]
 
+  const list3Title = (ai as any).summaryDashboard?.list3Title || (ai as any).dashboard?.topGenresTitle || "Your Top Moments"
+
   const blockRankingTitle = ai.blockRanking?.title || list3Title || "Top Things"
   const blockRankingItems = ai.blockRanking?.items || dashboardList3 || ["Thing 1", "Thing 2", "Thing 3", "Thing 4", "Thing 5"]
-  const list3Title = (ai as any).summaryDashboard?.list3Title || (ai as any).dashboard?.topGenresTitle || "Your Top Moments"
 
   const personalityTitle = (ai as any).personalityCard?.title || "Mastermind"
   const personalityDescription = (ai as any).personalityCard?.description || "You play the long game. You see everything."
@@ -2451,6 +2454,12 @@ export function buildPages(
       ),
     },
   ]
+
+  if (purpose === "couple") {
+    const indices = data.isBasicPlan ? [0,1,2,6,7] : [0,1,2,3,4,5,6,7]
+    return indices.map(index => ({ key: "couple-" + index, bg: "#281824",
+      node: <CoupleStoryScene index={index} data={data} ai={ai} /> }))
+  }
 
   if (data.isBasicPlan) {
     return allPages.slice(0, Math.ceil(allPages.length / 2))

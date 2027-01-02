@@ -1,9 +1,9 @@
-import { createClient } from "@/lib/supabase/server"
+import { serverDb } from "@/lib/server-db"
 import Link from "next/link"
 import { Search } from "lucide-react"
 
 export default async function WrapsPage() {
-  const supabase = await createClient()
+  const supabase = serverDb()
 
   const { data: wraps, error } = await supabase
     .from("wraps")

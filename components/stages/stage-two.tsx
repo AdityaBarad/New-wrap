@@ -7,7 +7,7 @@ import { AnimatePresence } from "framer-motion"
 import { cn } from "@/lib/utils"
 import { Starburst } from "@/components/wrapped/shapes"
 import { Field } from "@/components/wrapped/field"
-import { SinglePhotoDropzone } from "@/components/wrapped/dropzone"
+import { MemoryPhotos } from "@/components/wrapped/memory-photos"
 import { SongSelector } from "@/components/wrapped/song-selector"
 import { PURPOSES, useWrap } from "@/context/wrap-context"
 import { AiLoading } from "@/components/stages/ai-loading"
@@ -159,10 +159,9 @@ export function StageTwo() {
       })
     }
     if (subStep === 3) {
-      const requiredIndices = [0, 1, 2, 4, 13, 5, 6, 7, 8, 9, 10, 11, 12]
-      const missingPhotos = requiredIndices.filter(i => !data.photos?.[i])
-      if (missingPhotos.length > 0) {
-        setStep3Error("Please upload all required photos before proceeding.")
+      const photoCount = (data.photos || []).filter(Boolean).length
+      if (photoCount < 3) {
+        setStep3Error("Please upload at least 3 photos before continuing.")
         return
       }
 
@@ -510,154 +509,7 @@ export function StageTwo() {
                   <div className="h-1 flex-1 bg-foreground/10" />
                 </div>
 
-                <div className="flex flex-col gap-6">
-                  <div>
-                    <div className="mb-2">
-                      <span className="block font-display text-[11px] font-black uppercase tracking-widest text-foreground/75">
-                        Your Main Photos
-                      </span>
-                      <p className="mt-1 font-sans text-[10px] font-medium text-foreground/40 leading-relaxed">
-                        Note: Your images will be cropped and displayed exactly as you see them in the square preview boxes below.
-                      </p>
-                    </div>
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-                      <SinglePhotoDropzone
-                        label="01"
-                        slideLayout="intro"
-                        photo={data.photos?.[0]}
-                        accentColor={meta.color}
-                        onChange={(photo) => {
-                          const copy = [...(data.photos || [])]
-                          copy[0] = photo
-                          update({ photos: copy })
-                        }}
-                        onRemove={() => {
-                          const copy = [...(data.photos || [])]
-                          delete copy[0]
-                          update({ photos: copy })
-                        }}
-                      />
-                      <SinglePhotoDropzone
-                        label="02"
-                        slideLayout="song"
-                        photo={data.photos?.[1]}
-                        accentColor={meta.color}
-                        onChange={(photo) => {
-                          const copy = [...(data.photos || [])]
-                          copy[1] = photo
-                          update({ photos: copy })
-                        }}
-                        onRemove={() => {
-                          const copy = [...(data.photos || [])]
-                          delete copy[1]
-                          update({ photos: copy })
-                        }}
-                      />
-                      <SinglePhotoDropzone
-                        label="03"
-                        slideLayout="stats"
-                        photo={data.photos?.[2]}
-                        accentColor={meta.color}
-                        onChange={(photo) => {
-                          const copy = [...(data.photos || [])]
-                          copy[2] = photo
-                          update({ photos: copy })
-                        }}
-                        onRemove={() => {
-                          const copy = [...(data.photos || [])]
-                          delete copy[2]
-                          update({ photos: copy })
-                        }}
-                      />
-                      <SinglePhotoDropzone
-                        label="04"
-                        slideLayout="dashboard"
-                        photo={data.photos?.[4]}
-                        accentColor={meta.color}
-                        onChange={(photo) => {
-                          const copy = [...(data.photos || [])]
-                          copy[4] = photo
-                          update({ photos: copy })
-                        }}
-                        onRemove={() => {
-                          const copy = [...(data.photos || [])]
-                          delete copy[4]
-                          update({ photos: copy })
-                        }}
-                      />
-                      <SinglePhotoDropzone
-                        label="05"
-                        slideLayout="quirks"
-                        photo={data.photos?.[13]}
-                        accentColor={meta.color}
-                        onChange={(photo) => {
-                          const copy = [...(data.photos || [])]
-                          copy[13] = photo
-                          update({ photos: copy })
-                        }}
-                        onRemove={() => {
-                          const copy = [...(data.photos || [])]
-                          delete copy[13]
-                          update({ photos: copy })
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <span className="mb-2 block font-display text-[11px] font-black uppercase tracking-widest text-foreground/75">
-                      Top List Images (These photos will appear small)
-                    </span>
-                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-7">
-                      {[5, 6, 7, 8, 9].map((index) => (
-                        <SinglePhotoDropzone
-                          key={index}
-                          size="small"
-                          slideLayout="toplist"
-                          photo={data.photos?.[index]}
-                          accentColor={meta.color}
-                          onChange={(photo) => {
-                            const copy = [...(data.photos || [])]
-                            copy[index] = photo
-                            update({ photos: copy })
-                          }}
-                          onRemove={() => {
-                            const copy = [...(data.photos || [])]
-                            delete copy[index]
-                            update({ photos: copy })
-                          }}
-                        />
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <span className="mb-2 block font-display text-[11px] font-black uppercase tracking-widest text-foreground/75">
-                      Globe Images (These photos will appear small)
-                    </span>
-                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-8 lg:grid-cols-10">
-                      {[10, 11, 12].map((index) => (
-                        <SinglePhotoDropzone
-                          key={index}
-                          size="small"
-                          slideLayout="globe"
-                          photo={data.photos?.[index]}
-                          accentColor={meta.color}
-                          onChange={(photo) => {
-                            const copy = [...(data.photos || [])]
-                            copy[index] = photo
-                            update({ photos: copy })
-                          }}
-                          onRemove={() => {
-                            const copy = [...(data.photos || [])]
-                            delete copy[index]
-                            update({ photos: copy })
-                          }}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                </div>
+                <MemoryPhotos photos={(data.photos || []).filter(Boolean)} onChange={photos=>update({ photos })} />
 
                 {step3Error && (
                   <p className="mt-2 text-center text-xs font-semibold text-red-500">{step3Error}</p>
@@ -748,7 +600,7 @@ export function StageTwo() {
                       </span>
                     </label>
                     <p className="mt-1 font-sans text-[11px] font-medium text-foreground/40 leading-relaxed">
-                      Enter your story in bullet points (minimum 10 points). The more detail you share, the more personalized and unhinged your wrap gets.
+                      Share a few specific memories, little rituals, or inside jokes. A few sentences or bullet points are enough.
                     </p>
                   </div>
 
@@ -766,11 +618,21 @@ export function StageTwo() {
                     </ul>
                   </div>
 
+                  {purpose === "couple" && <div className="space-y-3 rounded-xl border border-foreground/15 p-4">
+                    <label className="block text-sm font-bold" htmlFor="story-theme">Visual mood</label>
+                    <select id="story-theme" className="w-full rounded-lg bg-ink p-3 text-cream" value={data.storyTheme || "romance"}
+                      onChange={e=>update({storyTheme:e.target.value as "romance" | "scrapbook" | "minimal"})}>
+                      <option value="romance">Cinematic romance</option><option value="scrapbook">Playful scrapbook</option><option value="minimal">Minimal editorial</option>
+                    </select>
+                    <label className="block text-sm font-bold" htmlFor="dedication">Gift dedication (optional)</label>
+                    <textarea id="dedication" className="w-full rounded-lg bg-ink p-3 text-cream" maxLength={280}
+                      value={data.dedication || ""} onChange={e=>update({dedication:e.target.value})} placeholder="A message just for them…" rows={3}/>
+                  </div>}
                   <div className="flex flex-col gap-2">
                     <textarea
                       value={data.storyParagraph}
                       onChange={(e) => update({ storyParagraph: e.target.value })}
-                      placeholder="Start typing your story here..."
+                      placeholder="How did you meet? What is your favorite memory together?"
                       rows={6}
                       className="w-full resize-none rounded-lg border-2 border-foreground/20 bg-ink/50 px-4 py-3 font-sans text-sm font-medium text-foreground placeholder:text-foreground/30 transition-all focus:border-cream focus:outline-none focus:ring-2 focus:ring-cream/20"
                       style={{
@@ -783,7 +645,7 @@ export function StageTwo() {
                       <p className="font-sans text-[10px] font-medium text-foreground/30">
                         {data.storyParagraph.length} / 1,500 characters
                       </p>
-                      {data.storyParagraph.length > 50 && (
+                      {data.storyParagraph.trim().length >= 80 && (
                         <span className="flex items-center gap-1 rounded-full px-2 py-0.5 font-display text-[10px] font-bold uppercase tracking-wide" style={{ backgroundColor: `${meta.color}22`, color: meta.color }}>
                           AI ready
                         </span>

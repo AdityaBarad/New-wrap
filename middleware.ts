@@ -1,23 +1,11 @@
 import { updateSession } from '@/lib/supabase/proxy'
 import { type NextRequest } from 'next/server'
+import { isAdminRequest } from '@/lib/admin-auth'
 
 export async function middleware(request: NextRequest) {
   // Admin route protection (Basic Auth)
-  if (request.nextUrl.pathname.startsWith('/admin') || request.nextUrl.pathname.startsWith('/api/admin')) {
-    const basicAuth = request.headers.get('authorization')
-    const url = request.nextUrl
-
-    if (basicAuth) {
-      const authValue = basicAuth.split(' ')[1]
-      const [user, pwd] = atob(authValue).split(':')
-
-      // Simple hardcoded admin credentials (admin / password)
-      if (user === 'admin' && pwd === 'password') {
-        return undefined // allow
-      }
-    }
-
-    url.pathname = '/api/auth/basic'
+  if (request.nextUrl.pathname.startsWith('/admin') || request.nextUrl.pathname.startsWith('/api/admin') || (request.nextUrl.pathname.startsWith('/wrap/') && request.nextUrl.searchParams.get('preview') === 'true')) {
+    if (isAdminRequest(request.headers)) return undefined
     return new Response('Auth required', {
       status: 401,
       headers: {

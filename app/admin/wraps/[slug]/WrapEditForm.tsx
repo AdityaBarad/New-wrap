@@ -67,6 +67,7 @@ export function WrapEditForm({ wrap }: { wrap: any }) {
   const [title, setTitle] = useState(wrap.wrap_title || "")
   const [purpose, setPurpose] = useState(wrap.purpose || "")
   const [isActive, setIsActive] = useState(wrap.is_active || false)
+  const [showcaseConsent, setShowcaseConsent] = useState(wrap.showcase_consent === true)
   const [hasPassword, setHasPassword] = useState(wrap.has_password || false)
   const [password, setPassword] = useState(wrap.password || "")
   
@@ -149,7 +150,7 @@ export function WrapEditForm({ wrap }: { wrap: any }) {
         const newUrl = await uploadBlobToSupabase(
           URL.createObjectURL(croppedBlob),
           "wrap-assets",
-          `${wrap.slug}/crops/${croppingImage.id}-${Date.now()}`
+          `${wrap.slug}/crops/${croppingImage.id}-${Date.now()}`, undefined, true
         )
         
         if (newUrl) {
@@ -212,6 +213,7 @@ export function WrapEditForm({ wrap }: { wrap: any }) {
           is_active: isActive,
           photo_urls: photoUrls,
           ai_content: aiContentObj,
+          showcase_consent: showcaseConsent,
           has_password: hasPassword,
           password: password,
           user_names: userNames,
@@ -256,10 +258,11 @@ export function WrapEditForm({ wrap }: { wrap: any }) {
     setGenerating(true)
     try {
       // 1. Generate text via Groq
-      const genRes = await fetch("/api/generate-wrap", {
+      const genRes = await fetch("/api/admin/generate-wrap", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          slug: wrap.slug,
           purpose: wrap.purpose,
           userNames: wrap.user_names,
           anniversaryDate: wrap.anniversary_date,
@@ -284,10 +287,10 @@ export function WrapEditForm({ wrap }: { wrap: any }) {
       let personalityBlobUrl: string | null = null
       if (content.personalityCard?.imagePrompt) {
         try {
-          const imgRes = await fetch("/api/generate-image", {
+          const imgRes = await fetch("/api/admin/generate-image", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ prompt: content.personalityCard.imagePrompt }),
+            body: JSON.stringify({ slug: wrap.slug, prompt: content.personalityCard.imagePrompt }),
           })
           if (imgRes.ok) {
             const blob = await imgRes.blob()
@@ -304,12 +307,12 @@ export function WrapEditForm({ wrap }: { wrap: any }) {
         personalityImageUrl = await uploadBlobToSupabase(
           personalityBlobUrl,
           "wrap-assets",
-          `${wrap.slug}/personality`
+          `${wrap.slug}/personality`, undefined, true
         )
       }
 
       // 4. Save the final wrap
-      const saveRes = await fetch("/api/save-wrap", {
+      const saveRes = await fetch("/api/admin/save-wrap", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -330,6 +333,7 @@ export function WrapEditForm({ wrap }: { wrap: any }) {
           is_active: true,
           wrap_title: title,
           purpose: purpose,
+          showcase_consent: showcaseConsent,
           has_password: hasPassword,
           password: password,
           user_names: userNames,
@@ -567,6 +571,10 @@ export function WrapEditForm({ wrap }: { wrap: any }) {
           </div>
           
           <div className="pt-4 border-t border-gray-100">
+            <label className="flex items-start gap-3 text-sm text-gray-800">
+              <input type="checkbox" checked={showcaseConsent} onChange={e=>setShowcaseConsent(e.target.checked)} />
+              <span>Customer has explicitly agreed to public homepage showcase.</span>
+            </label>
             <div className="flex items-center justify-between">
               <div>
                 <div className="font-medium text-gray-900">Password Protection</div>
@@ -583,7 +591,7 @@ export function WrapEditForm({ wrap }: { wrap: any }) {
               <div className="space-y-2 mt-4">
                 <label className="block text-sm font-medium text-gray-700">Password</label>
                 <input 
-                  type="text" 
+                  type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="w-full border border-gray-300 rounded-md p-2 text-sm focus:outline-none focus:ring-2 focus:ring-black"
