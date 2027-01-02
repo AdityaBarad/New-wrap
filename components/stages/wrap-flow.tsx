@@ -11,7 +11,14 @@ import { AiLoading } from "@/components/stages/ai-loading"
 function Screens() {
   const { stage, data, aiLoading, draftReady } = useWrap()
 
-  if (!draftReady) return <main className="min-h-screen bg-ink p-8 text-foreground" aria-live="polite">Loading your draft…</main>
+  if (!draftReady) return (
+    <main className="grid min-h-screen place-items-center bg-ink text-foreground">
+      <div role="status" className="flex flex-col items-center gap-4">
+        <span aria-hidden="true" className="size-9 rounded-full border-2 border-foreground/20 border-t-green motion-safe:animate-spin" />
+        <span className="text-sm font-medium text-foreground/70">Loading your draft…</span>
+      </div>
+    </main>
+  )
 
   // Stage 4: Generation Loading & Basic Success
   if (stage === 4) {

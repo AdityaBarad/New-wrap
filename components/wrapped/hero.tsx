@@ -71,10 +71,10 @@ export function Hero() {
             className="mt-6 flex flex-row items-center gap-2 sm:gap-3"
           >
             <a
-              href="/gifts/couple"
+              href="/create?purpose=couple"
               className="group flex items-center gap-1.5 sm:gap-2 rounded-full bg-green px-5 py-3 sm:px-7 sm:py-4 font-display text-[13px] sm:text-base font-black uppercase tracking-wide text-ink transition-transform hover:-rotate-2 hover:scale-105 whitespace-nowrap"
             >
-              Explore Gifts
+              Create a couple gift
               <ArrowUpRight className="size-4 sm:size-5 transition-transform group-hover:rotate-45" />
             </a>
             <a
